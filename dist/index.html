@@ -678,8 +678,7 @@ function incomingBranchMoveCount(){
   return db.branchMoves.filter(canReceiveBranchMove).length;
 }
 function branchMoveBadge(count){
-  return count?'<span class="badge" style="background:#ffedd5;color:#9a3412;margin-inline-start:6px" aria-label="'+
-    count+' ใบโอนรอรับ">'+count+' รอรับ</span>':'';
+  return count?'<span class="badge" style="background:#ffedd5;color:#9a3412;margin-inline-start:6px">'+count+'</span>':'';
 }
 function branchMovesPage(){let incoming=incomingBranchMoveCount();return heading('โอนย้ายระหว่างสาขา / Branch transfer','สร้างใบโอนหลาย SKU และตรวจรับตามใบโอน')+(incoming?'<p class="notice" role="status">มีใบโอนรอรับ '+incoming+' ใบ เลือก <b>ตรวจรับสินค้า</b> ที่ใบโอนของสาขาปลายทาง</p>':'')+'<div class="grid"><div class="panel"><p>รอรับเข้าสาขาของฉัน / Incoming</p><div class="money">'+incoming+'</div></div><div class="panel"><p>อยู่ระหว่างทาง / In transit</p><div class="money">'+db.branchMoves.filter(x=>!x.received).length+'</div></div></div><div class="panel row between" style="margin-top:16px"><b>ใบโอน / Transfer notes</b><button class="primary" onclick="newBranchMove()">+ สร้างใบโอน</button></div>'+db.branchMoves.map((m,i)=>({m,i})).filter(({m})=>myBranch()==='All'||[m.from,m.to].includes(myBranch())).sort((a,b)=>Number(canReceiveBranchMove(b.m))-Number(canReceiveBranchMove(a.m))).map(({m,i})=>'<div class="panel" style="margin-top:12px"><div class="row between"><b>'+esc(m.id)+' · '+esc(m.company)+'</b><span class="badge '+(m.received?'green':'')+'">'+(m.received?'รับครบแล้ว':'รอรับเข้า')+'</span></div><p>'+esc(m.from)+' → '+esc(m.to)+' · '+sum(transferLines(m).map(l=>l.qty))+' ชิ้น</p>'+transferLines(m).map(l=>'<div class="line">'+esc(l.sku+' '+l.name)+' × '+l.qty+'<br><small>'+l.serials.map(esc).join(', ')+'</small></div>').join('')+(m.discrepancy&&!m.received?'<div class="notice">แจ้งของไม่ครบ: '+m.discrepancy.rows.map(r=>esc(r.sku)+': '+r.actual+'/'+r.expected).join(' · ')+'</div>':'')+'<div class="row"><button class="secondary" onclick="printMove('+i+')">พิมพ์ใบโอน</button>'+(canReceiveBranchMove(m)?'<button class="primary" onclick="receiveMove('+i+')">ตรวจรับสินค้า</button>':'')+'</div></div>').join('')}
 function newBranchMove(){if(!canAction('send'))return;moveDraft=[];moveCompany=A;moveFrom=myBranch()==='All'?branch:myBranch();moveTo=branches.find(b=>b!==moveFrom);moveSigner=myName();moveEditor16()}
@@ -1123,7 +1122,7 @@ function datePlus18(n){return new Date(Date.now()+25200000+n*86400000).toISOStri
 for(let d of [...db.sales,...db.quotes,...db.invoices,...db.income]){let t=stamp18(d);if(t)d.timestamp=t}
 const save18=save;save=function(){for(let d of [...db.sales,...db.quotes,...db.invoices,...db.income]){let t=stamp18(d);if(t)d.timestamp=t;d.currency??=system18.currency}save18()};
 const admin18=adminPage;let adminTab18='users';
-adminPage=function(){let tabs='<div class="panel row" style="margin-bottom:16px"><button class="'+(adminTab18==='users'?'primary':'secondary')+'" onclick="adminTab18=\'users\';render()">'+t17('จัดการผู้ใช้','User management')+'</button><button class="'+(adminTab18==='system'?'primary':'secondary')+'" onclick="adminTab18=\'system\';render()">'+t17('ข้อมูลระบบ','System information')+'</button></div>';return tabs+(adminTab18==='users'?admin18():systemPage18())};
+adminPage=function(){return adminTab18==='users'?admin18():systemPage18()};
 function systemPage18(){let locked=db.sales.length||db.quotes.length||db.invoices.length||db.income.length||db.purchases.length||db.orders.length;return heading(t17('ข้อมูลระบบ','System information'),t17('ตั้งค่าพื้นฐานของร้านและบริษัท','Configure business settings'))+'<div class="panel"><h3>'+t17('สกุลเงินและภาษี','Currency and tax')+'</h3><div class="row"><label>'+t17('สกุลเงินหลัก','Base currency')+'<select id="sysCurrency18" '+(locked?'disabled':'')+'>'+opts(['THB','USD','CNY','EUR','JPY'],system18.currency)+'</select></label><label>VAT<input value="7%" disabled></label><label>'+t17('เขตเวลา','Time zone')+'<input value="Asia/Bangkok (UTC+7)" disabled></label><button class="primary" onclick="saveCurrency18()" '+(locked?'disabled':'')+'>'+t17('บันทึก','Save')+'</button></div><p class="muted">'+t17('เปลี่ยนสกุลเงินได้ก่อนมีรายการธุรกรรมเท่านั้น ตัวเลขราคาเดิมจะไม่ถูกแปลง','Currency can change only before transactions exist. Existing price numbers are not converted.')+'</p></div><div class="panel" style="margin-top:16px"><div class="row between"><h3>'+t17('สาขา','Branches')+'</h3><button class="primary" onclick="branchForm18()">+ '+t17('เพิ่มสาขา','Add branch')+'</button></div><table><thead><tr><th>'+t17('ชื่อสาขา','Branch')+'</th><th>'+t17('รหัส','Code')+'</th><th>'+t17('ที่อยู่','Address')+'</th><th></th></tr></thead><tbody>'+system18.branches.map((b,i)=>'<tr><td>'+esc(b.name)+'</td><td>'+esc(b.code)+'</td><td>'+esc(b.address||'—')+'</td><td><button class="secondary" onclick="branchForm18('+i+')">'+t17('แก้ไข','Edit')+'</button></td></tr>').join('')+'</tbody></table></div><div class="panel" style="margin-top:16px"><h3>'+t17('บริษัทและคู่ค้า','Companies and suppliers')+'</h3>'+companies.map(c=>'<div class="line"><b>'+esc(sellers[c].name)+'</b><p>'+esc(sellers[c].address)+' · '+esc(sellers[c].tax)+' · '+esc(sellers[c].phone)+'</p><span class="badge">'+supplier[c]+'</span></div>').join('')+'</div><div class="panel" style="margin-top:16px"><h3>'+t17('ผู้ให้บริการขนส่ง','Shipping carriers')+'</h3>'+system18.carriers.map(c=>'<span class="badge">'+esc(c)+'</span> ').join('')+'<h3 style="margin-top:16px">BU / Cost Center</h3>'+centers.map(c=>'<span class="badge">'+esc(c)+'</span> ').join('')+'</div>'}
 function saveCurrency18(){if(!allowed('admin')||db.sales.length||db.quotes.length||db.invoices.length||db.income.length||db.purchases.length||db.orders.length)return toast('ไม่สามารถเปลี่ยนสกุลเงินเมื่อมีธุรกรรมแล้ว');let c=val16('sysCurrency18');if(!['THB','USD','CNY','EUR','JPY'].includes(c))return;system18.currency=c;saveSystem18();render();toast('บันทึกแล้ว')}
 function branchForm18(i=-1){if(!allowed('admin'))return;let b=system18.branches[i]||{name:'',code:'',address:''};openModal('<h2>'+t17('ข้อมูลสาขา','Branch details')+'</h2><label>'+t17('ชื่อสาขา','Branch name')+'<input id="branchName18" value="'+esc(b.name)+'" '+(i>=0?'disabled':'')+'></label><label>'+t17('รหัสสาขา','Branch code')+'<input id="branchCode18" value="'+esc(b.code)+'"></label><label>'+t17('ที่อยู่','Address')+'<textarea id="branchAddr18">'+esc(b.address)+'</textarea></label><button class="primary" onclick="saveBranch18('+i+')">'+t17('บันทึก','Save')+'</button>')}
@@ -2181,7 +2180,7 @@ render=function(){
   renderRevenueNav();
   const pending=db.sales.filter(sale=>pendingPaymentEvidence(sale)&&docScope28(sale)).length;
   if(pending)document.querySelector('#nav button[onclick="nav(\'docs\')"]')?.insertAdjacentHTML('beforeend',
-    '<span class="badge" style="margin-inline-start:6px;background:#ffedd5;color:#9a3412">'+pending+' รอหลักฐาน</span>');
+    branchMoveBadge(pending));
   const links=[...document.querySelectorAll('#nav button')].filter(b=>/nav\('(?:reports|income)'\)/.test(b.getAttribute('onclick')||''));
   const [link,...duplicates]=links;
   if(link){
@@ -3790,9 +3789,63 @@ showStockCount=function(index){
   }
 };
 
+function settingsGroupTabs(){
+  return [
+    {page:'settings',label:t17('ตั้งค่า','General settings')},
+    {page:'admin',tab:'users',label:t17('จัดการผู้ใช้','User management')},
+    {page:'admin',tab:'system',label:t17('ข้อมูลระบบ','System information')},
+    {page:'branchOperations',label:t17('เปิด–ปิดสาขา','Branch operations')},
+  ].filter(item=>allowed(item.page));
+}
+function goToSettingsGroup(){
+  const first=settingsGroupTabs()[0];
+  if(first)nav(first.page);
+}
+function groupSettingsNavigation(){
+  const navElement=document.getElementById('nav');
+  const buttons=[...navElement.querySelectorAll('button')].filter(button=>
+    ["nav('settings')","nav('admin')","nav('branchOperations')"].includes(button.getAttribute('onclick')));
+  const tabs=settingsGroupTabs();
+  if(!buttons.length||!tabs.length)return;
+  const active=tabs.some(item=>item.page===page);
+  const button=document.createElement('button');
+  button.id='settingsGroupNav';
+  button.type='button';
+  button.classList.toggle('active',active);
+  const icon=document.createElement('span');
+  icon.className='nav-symbol29';
+  icon.setAttribute('aria-hidden','true');
+  icon.textContent='⚙';
+  button.append(icon,document.createTextNode(t17('ตั้งค่า','Settings')));
+  button.onclick=goToSettingsGroup;
+  buttons[0].before(button);
+  buttons.forEach(oldButton=>oldButton.remove());
+  if(!active)return;
+  const tabBar=document.createElement('div');
+  tabBar.setAttribute('role','navigation');
+  tabBar.className='row panel settings-group-tabs';
+  tabBar.style.marginBottom='16px';
+  tabBar.setAttribute('aria-label',t17('เมนูตั้งค่า','Settings sections'));
+  for(const item of tabs){
+    const tab=document.createElement('button');
+    const selected=page===item.page&&(!item.tab||item.tab===adminTab18);
+    tab.type='button';
+    tab.className=selected?'primary':'secondary';
+    tab.textContent=item.label;
+    if(selected)tab.setAttribute('aria-current','page');
+    tab.onclick=()=>{
+      if(item.tab)adminTab18=item.tab;
+      nav(item.page);
+    };
+    tabBar.append(tab);
+  }
+  app.prepend(tabBar);
+}
+
 const renderBeforeDemo=render;
 render=function(){
   renderBeforeDemo();
+  groupSettingsNavigation();
   const bar=document.getElementById('userBar');
   bar.querySelector('button[onclick="logout()"]')?.remove();
   const demoRole=document.getElementById('demoRole');
