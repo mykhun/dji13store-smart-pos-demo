@@ -222,8 +222,15 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .pos-grid17.pos-compact{grid-template-columns:minmax(0,1.65fr) minmax(340px,1fr);grid-template-areas:"items customer" "items payment";gap:14px 18px}
   .pos-grid17.pos-compact>.panel{padding:14px 18px;border-radius:16px;box-shadow:none;position:static;min-width:0}
   .pos-compact .pos-items{grid-area:items;align-self:stretch}
-  .pos-compact .pos-customer{grid-area:customer;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:4px 12px}
-  .pos-customer>h3,.pos-customer>label:has([oninput^="buyer.address"]){grid-column:1/-1}
+  .pos-compact .pos-customer{
+    grid-area:customer;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  }
+  .pos-customer>h3,.pos-customer>label:has(input:is([oninput="customer=this.value"],[oninput="buyer.address=this.value"],[type="email"])){
+    grid-column:1/-1;
+  }
+  .pos-customer>h3{margin:0}
+  .pos-customer>label{display:grid;align-self:stretch;align-content:end;gap:6px;margin:0}
+  .pos-customer>label>input{min-height:44px}
   .pos-compact .pos-payment{grid-area:payment;border-top:0}
   .pos-customer input,.pos-customer select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
   .pos-compact .scan-panel17{background:none}
@@ -362,21 +369,31 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 @media screen and (min-width:760px){
   body{--dock-width:68px}
   body.side-menu-expanded{--dock-width:248px}
-  main{margin-left:var(--dock-width);min-width:0}
+  main{margin-left:var(--dock-width);min-width:0;transition:margin-left 280ms cubic-bezier(.32,.72,0,1)}
   #sideMenu{
     position:fixed;inset:0 auto 0 0;width:var(--dock-width);box-sizing:border-box;
-    visibility:visible;opacity:1;pointer-events:auto;transform:none;transition:none;
+    visibility:visible;opacity:1;pointer-events:auto;transform:none;
+    transition:width 280ms cubic-bezier(.32,.72,0,1);
     border-radius:0;border:0;border-right:1px solid #dde5ef;box-shadow:none;padding:10px;
-    scrollbar-width:thin;
+    overflow-x:hidden;scrollbar-width:thin;
   }
   #sideMenuShade,#sideMenuClose{display:none}
-  #sideMenu .side-menu-head{min-height:54px;top:-10px}
-  body:not(.side-menu-expanded) #sideMenu :is(.side-menu-head,.side-menu-label,.foot){display:none}
-  body:not(.side-menu-expanded) #sideMenu nav button{position:relative;justify-content:center;padding:5px}
+  #sideMenu .side-menu-head{min-height:54px;top:-10px;white-space:nowrap}
+  #sideMenu .side-menu-head>div{min-width:0}
+  #sideMenu nav button{position:relative;justify-content:flex-start;padding-inline:8px;overflow:hidden}
+  #sideMenu .side-menu-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sideMenu :is(.side-menu-label,.side-menu-head>div,.foot){transition:opacity 140ms ease}
+  body.side-menu-expanded #sideMenu :is(.side-menu-label,.side-menu-head>div,.foot){transition-delay:100ms}
+  body:not(.side-menu-expanded) #sideMenu :is(.side-menu-label,.side-menu-head>div,.foot){opacity:0}
+  body:not(.side-menu-expanded) #sideMenu .side-menu-head{border-color:transparent}
+  #sideMenu nav button>.badge{flex-shrink:0}
   body:not(.side-menu-expanded) #sideMenu nav .badge{
     position:absolute;top:1px;right:1px;margin:0!important;padding:1px 4px;font-size:10px;
     line-height:1.2;min-width:14px;text-align:center;
   }
+}
+@media screen and (prefers-reduced-motion:reduce){
+  main,#sideMenu,#sideMenu :is(.side-menu-label,.side-menu-head>div,.foot){transition:none!important}
 }
 @media screen{
   @container (max-width:1220px){
