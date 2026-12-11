@@ -450,6 +450,14 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .document-flow .row{gap:8px}
 }
 @media print{.paper-pdf-stage{display:none!important}}
+@media screen{
+  .workspace-back{min-height:38px;margin:0 0 10px;position:relative;z-index:1}
+  body[data-module="sales"] #app:has(.workspace-back) .pos-branch-strip{top:55px}
+  #modal>.dialog-back{min-height:40px;margin:0 0 8px}
+  .paper-toolbar .dialog-back{pointer-events:auto;min-height:44px}
+  .payment-set-note{color:#405b76;margin:0 0 12px}
+}
+@media print{.workspace-back,.dialog-back{display:none!important}}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><div class="row"><div id="textSizeControls" role="group"><button id="textSmaller" type="button" onclick="setTextSize(uiTextSize-1)">A−</button><button id="textBigger" type="button" onclick="setTextSize(uiTextSize+1)">A+</button></div><div class="row" id="userBar"></div></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
 const A='13Store',B='DroneInno', companies=[A,B], supplier={[A]:'Azure',[B]:'BigCam'}, fmt=n=>{let c='THB';try{c=JSON.parse(localStorage.getItem('dji13-demo-smartpos-system-v1')||'{}').currency||'THB'}catch{}return (c==='THB'?'฿':c+' ')+Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}, esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), date=()=>new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}), badge=c=>'<span class="badge '+(c===B?'green':'')+'">'+c+'</span>';
 const seed=[['D001','DJI Mini 4 Pro','Drone',25900,21800,5,4],['D002','DJI Air 3S','Drone',37900,32500,3,2],['D003','DJI Avata 2','Drone',19900,16500,0,5],['C001','Osmo Pocket 3','Camera',17900,14500,7,3],['C002','Osmo Action 5 Pro','Camera',12900,10000,5,6],['M001','DJI Mic 2','Audio',11900,9100,4,8],['M002','DJI Mic Mini','Audio',5490,4100,0,9],['X001','DJI ND Filter Set','Accessory',1890,1200,12,5],['X002','Intelligent Flight Battery','Accessory',3490,2600,10,7]];
@@ -1388,7 +1396,7 @@ pos=pos17;
 function validSale17(){if(!canAction('sell')||!activeBranch17()||!cart.length)return false;let seen=new Set(),qty={};for(let l of cart){let p=saleLineProduct(l);if(!p||p.branch!==activeBranch17()||channel==='Enterprise'&&p.company!==A||l.qty!==1||!Number.isFinite(l.discountPct)||l.discountPct<0||l.discountPct>100)return false;if(l.service){if(!validPosService(l))return false;continue}qty[p.id]=(qty[p.id]||0)+1;if(qty[p.id]>p.qty)return false;if(tracked(p)){let s=l.serials?.[0];if(!s||l.serials.length!==1||!p.serials.includes(s)||seen.has(s))return false;seen.add(s)}}return true}
 checkout=function(){if(!validSale17())return toast(t17('โปรดตรวจสอบสาขาและสต็อก','Check branch and stock'));if(!validBuyer19(customer,buyer)||!validateSaleTerms())return;evidence=null;evidenceBusy=false;const groups=totals17();if(groups.every(group=>group.gross===0))return openZeroSaleCheckout(groups);if(saleCreditDays>0)return openCreditCheckout(groups);openModal('<h2>'+t17('ยืนยันชำระเงิน','Confirm payment')+'</h2><p>'+esc(activeBranch17())+' · '+esc(payment)+'</p>'+summary17(groups)+zeroSaleFields(groups)+'<label>'+t17('แนบหลักฐานการชำระเงิน','Attach payment evidence')+' — '+esc(payLabels[payment])+'<input aria-label="แนบรูปหรือไฟล์หลักฐานการชำระเงิน" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" onchange="readEvidence(this)"></label><small id="evStatus">'+t17('แนบตอนนี้หรือแนบย้อนหลังได้ · ไม่เกิน 1 MB','Attach now or later · Maximum 1 MB')+'</small><div class="row"><button class="primary" onclick="commitSale()">'+t17('ยืนยันชำระเงิน','Confirm payment')+'</button><button class="secondary" onclick="closeModal()">'+t17('กลับ','Back')+'</button></div>')}
 commitSale=function(){if(!validBuyer19(customer,buyer)||!validateSaleTerms())return;if(!validSale17())return toast(t17('สต็อกเปลี่ยนแปลง โปรดตรวจสอบ','Stock changed. Please check.'));const groups=totals17(),deferred=saleCreditDays>0&&groups.some(group=>group.gross>0),zeroDetails=readZeroSaleDetails(groups);if(deferred&&!document.getElementById('confirmCreditSale')||zeroDetails===false)return;if(evidenceBusy)return toast('กำลังอ่านหลักฐาน กรุณารอสักครู่');let before=JSON.stringify(db),id='SO-'+Date.now(),b=activeBranch17();let receipts=[];try{for(let g of groups){let lines=g.lines.map(l=>{let p=saleLineProduct(l);return {id:p.id,sku:p.sku,name:p.name,company:p.company,branch:p.branch,price:saleUnitPrice(l,p),cost:p.cost,service:!!l.service,qty:1,discountPct:l.discountPct,note:l.note,netAmount:unitNet17(l),soldSerials:[...l.serials]}});let d={id:id+'-'+(g.company===A?'A':'B'),group:id,date:date(),isoDate:todayISO(),company:g.company,branch:b,customer:customer||'Walk-in',buyer:{...buyer},channel,center,billType:saleBillType,creditDays:g.gross===0?0:saleCreditDays,due:datePlus18(g.gross===0?0:saleCreditDays),paymentState:deferred&&g.gross>0?'unpaid':'paid',payment:g.gross===0?'No charge':deferred?'Credit':payment,paymentParts:deferred||g.gross===0?[]:splitParts24?.[g.company]||[],zeroIssue:g.gross===0&&g.lines.some(line=>!line.service)?zeroDetails:undefined,mode:saleMode,delivery:{...delivery},evidence:g.gross>0&&evidence?.data?{...evidence,at:now24(),by:myName()}:null,seller:myName(),lines,amount:g.gross,vatBase:g.base,vat:g.vat,cost:sum(lines.map(l=>l.cost)),vatRate:7};db.sales.push(d);receipts.push(d);if(appliedPlan24!==null&&splitParts24){let plan=db.plans[appliedPlan24];if(plan&&plan.company===d.company)plan.settled=d.id}for(let l of lines){if(l.service)continue;let p=find(l.id);p.qty--;p.serials=p.serials.filter(s=>!l.soldSerials.includes(s))}}save()}catch(e){db=JSON.parse(before);return toast(t17('บันทึกไม่สำเร็จ พื้นที่จัดเก็บอาจไม่พอ','Save failed. Storage may be full.'))}cart=[];customer='';buyer={};delivery={};discount=0;evidence=null;center='';saleCreditDays=0;saleBillType='sale';saleMode='หน้าร้าน';selectedAdminBranch='';scanMessage='';closeModal();render();openModal('<h2>'+(deferred?t17('บันทึกขายเชื่อแล้ว','Credit sale recorded'):groups.every(group=>group.gross===0)?t17('บันทึกบิล 0 บาทแล้ว','Zero-value bill recorded'):t17('ชำระเงินสำเร็จ','Payment complete'))+'</h2><p>'+esc(id)+'</p>'+summary17(groups)+(deferred?documentTermSummary(receipts.find(isUnpaidCreditSale),'sale'):'')+(receipts.some(pendingPaymentEvidence)?'<p class="notice" role="status">ชำระเงินแล้ว · รอแนบหลักฐาน</p>'+
-  receipts.filter(mayAttachPaymentEvidence).map(d=>btn24('แนบหลักฐานย้อนหลัง · '+d.company,'openPaymentEvidence('+db.sales.indexOf(d)+')')).join(''):'')+'<div class="row">'+receipts.map(checkoutDocumentButtons).join('')+'<button class="primary" onclick="closeModal();focusScan17()">'+t17('เริ่มรายการใหม่','New order')+'</button></div>')}
+  receipts.filter(mayAttachPaymentEvidence).map(d=>btn24('แนบหลักฐานย้อนหลัง · '+d.company,'openPaymentEvidence('+db.sales.indexOf(d)+')')).join(''):'')+'<div class="row">'+receipts.map(sale=>checkoutDocumentButtons(sale,'',true)).join('')+'<button class="primary" onclick="closeModal();focusScan17()">'+t17('เริ่มรายการใหม่','New order')+'</button></div>')}
 const showDoc17=showDoc;showDoc=function(d,type,copy=false){if(type!=='sale'||d.vatBase===undefined)return showDoc17(d,type,copy);let s=sellers[d.company];openModal('<h2>'+t17('ใบเสร็จ / ใบกำกับภาษี','Receipt / Tax invoice')+' — '+(copy?t17('สำเนา','Copy'):t17('ต้นฉบับ','Original'))+'</h2><div class="notice">'+t17('เอกสารจำลอง ไม่ใช่ใบกำกับภาษีจริง','Demo — not a valid tax invoice')+'</div><p><b>'+esc(s.name)+'</b><br>'+esc(s.address)+'<br>Tax ID: '+esc(s.tax)+' · '+esc(s.phone)+'</p><p>'+esc(d.id)+' · '+esc(d.date)+'<br>'+t17('ลูกค้า','Customer')+': '+esc(d.customer)+'<br>'+Object.entries(customerLabels).map(([k,label])=>esc(label)+': '+esc(d.buyer?.[k]||'-')).join('<br>')+'</p><p>'+esc(d.branch+' · '+d.seller+' · '+d.payment)+'</p><div class="scroll"><table><thead><tr><th>SKU / SN</th><th>'+t17('ราคา','Price')+'</th><th>'+t17('ส่วนลด','Discount')+'</th><th>'+t17('สุทธิ','Net')+'</th></tr></thead><tbody>'+d.lines.map(l=>'<tr><td>'+esc(l.name)+'<br>'+esc(l.sku+' · '+l.soldSerials.join(', '))+'<br>'+esc(l.note||'')+'</td><td>'+fmt(l.price)+'</td><td>'+l.discountPct+'%</td><td>'+fmt(l.netAmount)+'</td></tr>').join('')+'</tbody></table></div>'+summary17([{company:d.company,base:d.vatBase,vat:d.vat,gross:d.amount}])+'<p>Tracking: '+esc(d.delivery?.tracking||'-')+'</p><p>'+t17('หลักฐาน','Evidence')+': '+(d.evidence?'<a download="'+esc(d.evidence.name)+'" href="'+esc(d.evidence.data)+'">'+esc(d.evidence.name)+'</a>':'-')+'</p><div class="row"><button class="primary" onclick="window.print()">'+t17('พิมพ์','Print')+'</button><button class="secondary" onclick="closeModal()">'+t17('ปิด','Close')+'</button></div>')}
 const oldQuote17=quote;quote=function(){if(!canAction('quote'))return toast(t17('ไม่มีสิทธิ์','Access denied'));if(!activeBranch17())return toast(t17('เลือกสาขาก่อน','Select branch first'));draftQuote=cart.map(l=>({...saleLineProduct(l),qty:1,price:unitNet17(l),note:l.note,discountPct:l.discountPct,service:!!l.service}));quoteCustomer=customer;quoteBuyer19={...buyer};quoteDiscount=0;quoteEditor()}
 function stockReport17(){let q=normalized(reportQuery17),all=db.stock.filter(p=>(reportCompany17==='All'||p.company===reportCompany17)&&(reportBranch17==='All'||p.branch===reportBranch17)&&(!q||normalized(p.sku+' '+p.name+' '+p.serials.join(' ')).includes(q)));let grouped={};for(let p of all){let key=p.sku+'|'+p.company;if(!grouped[key])grouped[key]={sku:p.sku,name:p.name,company:p.company,items:[]};grouped[key].items.push(p)}return heading(t17('รายงานสต็อกสินค้า','Stock report'),t17('ค้นหาสินค้าเพื่อเบิกจากสาขาและบริษัทที่ถูกต้อง','Locate stock for picking by branch and owner'))+'<div class="panel row"><label>'+t17('ค้นหา SKU / SN / ชื่อสินค้า','Search SKU / SN / product')+'<input value="'+esc(reportQuery17)+'" onchange="reportQuery17=this.value;render()" onkeydown="if(event.key===\'Enter\'){reportQuery17=this.value;render()}"></label><label>'+t17('บริษัท','Company')+'<select onchange="reportCompany17=this.value;render()">'+opts(['All',...companies],reportCompany17)+'</select></label><label>'+t17('สาขา','Branch')+'<select onchange="reportBranch17=this.value;render()">'+opts(['All',...branches],reportBranch17)+'</select></label></div><div class="panel scroll" style="margin-top:16px"><table><thead><tr><th>SKU</th><th>'+t17('สินค้า','Product')+'</th><th>'+t17('บริษัท','Company')+'</th>'+branches.map(b=>'<th>'+esc(b)+'</th>').join('')+'<th>'+t17('รวม','Total')+'</th></tr></thead><tbody>'+Object.values(grouped).map(g=>'<tr><td>'+esc(g.sku)+'</td><td>'+esc(g.name)+'</td><td>'+badge(g.company)+'</td>'+branches.map(b=>{let p=g.items.find(x=>x.branch===b);return '<td>'+(p?'<b>'+p.qty+'</b> '+(tracked(p)?'<button class="secondary" onclick="viewSerials(\''+esc(p.id)+'\')">SN</button>':''):'—')+'</td>'}).join('')+'<td><b>'+sum(g.items.map(p=>p.qty))+'</b></td></tr>').join('')+'</tbody></table>'+(!all.length?'<div class="empty">'+t17('ไม่พบสินค้า','No stock found')+'</div>':'')+'</div>'}
@@ -1541,7 +1549,7 @@ function costLabel19(){return t17('ต้นทุนต่อชิ้น','Uni
 function saveCostVAT19(v){if(currentUser()?.role!=='admin')return;system18.costIncludesVAT=v==='yes';saveSystem18();render();toast(t17('บันทึกการตั้งค่าต้นทุนแล้ว','Cost setting saved'))}
 const systemPage19=systemPage18;
 systemPage18=function(){return systemPage19()+'<div class="panel"><h3>'+t17('การกรอกราคาต้นทุน','Cost entry')+'</h3><label>'+t17('รูปแบบราคาต้นทุน','Cost price entry mode')+'<select onchange="saveCostVAT19(this.value)"><option value="no" '+(!system18.costIncludesVAT?'selected':'')+'>'+t17('ไม่รวม VAT','VAT exclusive')+'</option><option value="yes" '+(system18.costIncludesVAT?'selected':'')+'>'+t17('รวม VAT 7%','VAT inclusive 7%')+'</option></select></label><p class="muted">'+t17('ใช้กับการกรอกต้นทุนใหม่เท่านั้น ระบบเก็บต้นทุนก่อน VAT; ไม่เปลี่ยนต้นทุนย้อนหลัง','Applies to new cost entries only. Costs are stored before VAT; historical values are unchanged.')+'</p></div>'};
-function closeButton19(){if(!modal.querySelector('.paper-toolbar,.modalClose19')){let b=document.createElement('button');b.type='button';b.className='modalClose19';b.textContent='×';b.title=t17('ปิดหน้าต่าง','Close window');b.setAttribute('aria-label',b.title);b.addEventListener('click',closeModal);modal.appendChild(b)}}
+function closeButton19(){if(!modal.querySelector('.paper-toolbar,.modalClose19')){let b=document.createElement('button');b.type='button';b.className='modalClose19';b.textContent='×';b.title=t17('ปิดหน้าต่าง','Close window');b.setAttribute('aria-label',b.title);b.addEventListener('click',goBackDialog);modal.appendChild(b)}}
 const openModal19=openModal;openModal=function(html){openModal19(html);closeButton19()};
 if(typeof MutationObserver!=='undefined')new MutationObserver(closeButton19).observe(modal,{childList:true});
 let css19=document.createElement('style');css19.textContent='dialog .modalClose19{position:absolute;top:8px;right:8px;z-index:5;background:#e5e7eb;color:#172033;border:0;border-radius:8px;width:36px;height:36px;padding:0;font-size:24px;line-height:1;cursor:pointer}dialog h2{padding-right:38px}@media print{.modalClose19{display:none!important}}';document.head.appendChild(css19);
@@ -1580,7 +1588,7 @@ function paperToolbar(bundle=false){
     '<button class="secondary" type="button" aria-label="'+t17('พอดีความกว้าง','Fit to width')+'" onclick="zoomPaper(0)">'+t17('พอดี','Fit')+'</button><small class="paper-format">'+t17('A4 · ขอบแคบ','A4 · Narrow margins')+'</small></div>'+
     paperAction('⇩',t17('ดาวน์โหลดเอกสาร PDF','Download document PDF'),'button','type="button" onclick="downloadCurrentPaper(this)"')+
     paperAction('🖨︎',print,'button','type="button" onclick="printCurrentPaper()"')+
-    paperAction('×',t17('ปิด','Close'),'button','type="button" onclick="closeModal()"')+'</div>';
+    paperAction('×',t17('ปิด','Close'),'button','type="button" onclick="goBackDialog()"')+'</div>';
 }
 function paperEvidence(file,label=t17('ดาวน์โหลดหลักฐาน','Download evidence')){
   if(!file?.data)return;
@@ -1705,7 +1713,7 @@ function preparePaperPreview(){
   if(!preview)return;
   paperPreviewReady=Promise.all([document.fonts.ready,...Array.from(preview.querySelectorAll('img'),
     img=>img.decode().catch(()=>{}))]).then(()=>{
-    if(!preview.isConnected||!modal.open)return;
+    if(!preview.isConnected||!modal.open||preview.dataset.prepared)return;
     for(const sheet of [...preview.children]){
       const totals=sheet.querySelector(':scope>.paper-settlement');
       const signatures=sheet.querySelector(':scope>.paper-signatures');
@@ -1720,6 +1728,7 @@ function preparePaperPreview(){
     for(const sheet of preview.children){
       if(sheet.querySelector(':scope>.sales-paper-footer')&&!pageOverflows(sheet))sheet.classList.add('paper-footer-pinned');
     }
+    preview.dataset.prepared='true';
     if(!preview.dataset.zoom)zoomPaper(0);
   });
 }
@@ -1902,19 +1911,21 @@ function previewSaleBundle(index,kind){
 function openSaleDownload(index,kind){
   if(previewSaleBundle(index,kind))return downloadCurrentPaper();
 }
-function checkoutDocumentButtons(sale,currentKind=''){
+function checkoutDocumentButtons(sale,currentKind='',afterPayment=false){
   if(!canPrintSale(sale)||sale.voided)return '';
   const i=db.sales.indexOf(sale);
   const unpaid=isUnpaidCreditSale(sale);
   const kinds=unpaid?[]:sale.billType==='receipt'?['receipt','sale']:['sale','receipt'];
   if(sale.lines?.some(line=>!line.service))kinds.push('delivery');
+  const defaultKind=sale.billType==='receipt'?'receipt':'sale';
   const cards=kinds.map(kind=>{
     const item=salePaperPackages[kind];
     const current=currentKind===kind;
     return '<div class="document-package'+(current?' is-current':'')+'"><div><h4>'+t17(...item.title)+'</h4><p>'+
       t17(...item.description)+'</p></div><div class="row">'+
       (current?'<span class="badge">'+t17('กำลังดู','Viewing')+'</span>':
-        btn24(t17('ดูตัวอย่าง','Preview'),"previewSaleBundle("+i+",'"+kind+"')"))+
+        btn24(afterPayment&&kind===defaultKind?t17('เปิดชุดเอกสาร','Open document set'):t17('ดูตัวอย่าง','Preview'),
+          "previewSaleBundle("+i+",'"+kind+"')",afterPayment&&kind===defaultKind?'primary':'secondary'))+
       btn24(t17('ดาวน์โหลด PDF','Download PDF'),current?'downloadCurrentPaper(this)':"openSaleDownload("+i+",'"+kind+"')",'primary')+
       '</div></div>';
   }).join('');
@@ -1922,6 +1933,9 @@ function checkoutDocumentButtons(sale,currentKind=''){
     t17('ดาวน์โหลดเอกสารของบิล','Bill documents')+'</h3><span>'+esc(sale.company+' · '+sale.id)+'</span></div>'+
     (unpaid?'<div class="row">'+btn24(t17('ดูใบแจ้งหนี้ขายเชื่อ','View credit sale invoice'),"showDoc(db.sales["+i+"],'sale')",'primary')+
       (canSettleCreditSale(sale)?btn24(t17('บันทึกรับชำระ','Record payment'),'creditSalePaymentForm('+i+')'):'')+'</div>':'')+
+    (afterPayment&&!unpaid?'<p class="payment-set-note">'+(sale.lines.some(line=>!line.service)?
+      t17('ชุดเอกสารสำหรับบิลนี้มีต้นฉบับ สำเนา และใบเบิก / ใบส่งของ','This bill’s set contains the original, copy, and delivery note'):
+      t17('ชุดเอกสารค่าบริการมีต้นฉบับและสำเนา','Service document sets contain the original and copy'))+'</p>':'')+
     (cards?'<div class="document-packages-grid">'+cards+'</div>':'')+'</div>';
 }
 showDoc=function(d,type,copy=false){if(!d)return;if(['sale','invoice','receipt'].includes(type))return salesPaper(d,type,copy);let sale=type==='sale',invoice=type==='invoice',title=sale?t17('ใบเสร็จรับเงิน / ใบกำกับภาษี','Receipt / Tax invoice'):invoice?t17('ใบแจ้งหนี้','Invoice'):t17('ใบเสนอราคา','Quotation'),sub=sale?(copy?t17('สำเนา','COPY'):t17('ต้นฉบับ','ORIGINAL')):'',currency=d.currency||system18.currency||'THB',lines=d.lines||[],gross=Number(d.amount)||0,base=d.vatBase??money17(gross/1.07),vat=d.vat??money17(gross-base),subtotal=sum(lines.map(l=>Number(l.qty||1)*Number(l.price||0))),discount=Math.max(0,money17(subtotal-gross));let html=docHeader21(d,title,sub)+'<div class="doc-info"><div><div class="doc-label">'+t17('ข้อมูลผู้ซื้อ','BILL TO')+'</div><div class="doc-buyer">'+esc(d.customer||'—')+'</div>'+Object.keys(customerLabels).map(k=>docPair21(buyerLabel19(k).replace(' *',''),d.buyer?.[k]||'—')).join('')+'</div><div><div class="doc-label">'+t17('รายละเอียดเอกสาร','DOCUMENT DETAILS')+'</div>'+docPair21(t17('สาขา','Branch'),d.branch||'—')+docPair21(t17('ผู้ขาย / ผู้จัดทำ','Prepared by'),d.seller||'—')+(sale?docPair21(t17('วิธีชำระเงิน','Payment'),d.payment||'—')+docPair21(t17('รูปแบบการขาย','Fulfillment'),d.mode||'—')+docPair21(t17('ขนส่ง','Carrier'),d.delivery?.carrier||'—')+docPair21('Tracking',d.delivery?.tracking||'—'):docPair21(invoice?t17('ครบกำหนด','Due date'):t17('ยืนราคาถึง','Valid until'),(invoice?d.due:d.validUntil)||'—')+(d.quote?docPair21(t17('อ้างอิงใบเสนอราคา','Quotation ref.'),d.quote):''))+docPair21(t17('สกุลเงิน','Currency'),currency)+'</div></div><table class="doc-table"><thead><tr><th>#</th><th>'+t17('รายการสินค้า / บริการ','Item / service')+'</th><th class="doc-num">'+t17('จำนวน','Qty')+'</th><th class="doc-num">'+t17('ราคา/หน่วย','Unit price')+'</th>'+(sale?'<th class="doc-num">'+t17('ส่วนลด','Discount')+'</th>':'')+'<th class="doc-num">'+t17('รวม','Amount')+'</th></tr></thead><tbody>'+lines.map((l,i)=>{let q=Number(l.qty||1),n=l.netAmount??q*Number(l.price||0),ss=l.soldSerials||[];return '<tr><td>'+(i+1)+'</td><td><strong>'+esc(l.name||l.sku||'—')+'</strong><div class="doc-detail">'+esc(l.sku||'')+(sale&&ss.length?'<br>SN/IMEI: '+esc(ss.join(', ')):'')+(l.note?'<br>'+esc(l.note):'')+'</div></td><td class="doc-num">'+q+'</td><td class="doc-num">'+docMoney21(l.price,d)+'</td>'+(sale?'<td class="doc-num">'+esc(l.discountPct??0)+'%</td>':'')+'<td class="doc-num">'+docMoney21(n,d)+'</td></tr>'}).join('')+'</tbody></table><div class="doc-bottom"><div class="doc-notes"><div class="doc-label">'+t17('หมายเหตุ / เงื่อนไข','NOTES / TERMS')+'</div><div>'+esc(d.terms??(!sale?quoteTerms18:'—')).replace(/\n/g,'<br>')+'</div>'+(currency==='THB'?'<div class="doc-words">'+t17('จำนวนเงินตัวอักษร','Amount in words')+': '+esc(documentAmountWords(gross))+'</div>':'')+(sale&&d.evidence?'<div class="doc-detail">'+t17('หลักฐานชำระเงิน','Payment evidence')+': '+esc(d.evidence.name||'—')+'</div>':'')+'</div><div class="doc-totals">'+docPair21(t17('รวมก่อนส่วนลด','Subtotal'),docMoney21(subtotal,d))+docPair21(t17('ส่วนลด','Discount'),docMoney21(discount,d))+docPair21(t17('ยอดก่อน VAT','Before VAT'),docMoney21(base,d))+docPair21('VAT '+(d.vatRate??7)+'%',docMoney21(vat,d))+'<div class="doc-grand">'+docPair21(t17('ยอดสุทธิ','Grand total'),currency+' '+docMoney21(gross,d))+'</div></div></div>'+docSignature21(sale?[t17('ผู้รับเงิน','Received by'),t17('ผู้ซื้อ','Customer')]:[t17('ผู้จัดทำ / ผู้เสนอราคา','Prepared by'),t17('ผู้มีอำนาจ / ผู้รับเอกสาร','Authorized / Received by')],[d.seller])+'<div class="doc-footer">DJI13STORE SMART POS · '+esc(d.id)+'</div>';docOpen21(html);if(sale)paperEvidence(d.evidence)};
@@ -2238,31 +2252,7 @@ function transitQty25(items){let ids=new Set(items.map(p=>p.id));return sum(db.b
 function matchesCatalog25(g,q){let hay=(g.sku+' '+g.name+' '+g.barcode+' '+g.items.flatMap(p=>p.serials).join(' ')).toLocaleLowerCase();return q.trim().toLocaleLowerCase().split(/\s+/).every(w=>hay.includes(w))}
 function skuDetails25(sku){if(!allowed('stock')&&!allowed('stockReport'))return;let g=catalog25().find(g=>g.sku===sku);if(!g)return;let rows=g.items.map(p=>[esc(p.company),esc(p.branch),p.qty,lockedQty24(p),available25(p),bucketQty25([p]),transitQty25([p]),currentUser()?.role==='admin'?fmt(p.cost):'—',tracked(p)?btn24('ดู SN/IMEI','openCatalogSerials(\''+esc(p.id)+'\')'):'—']);openModal('<h2>'+esc(g.sku+' · '+g.name)+'</h2><p>'+esc(g.cat)+' · '+esc(g.tracking)+' · '+fmt(g.price)+'</p><div class="grid"><div class="panel"><small>รวมคงเหลือ</small><div class="money">'+qty25(g.items)+'</div></div><div class="panel"><small>พร้อมขาย</small><div class="money">'+sum(g.items.map(available25))+'</div></div></div>'+table24(['บริษัท','สาขา','คงเหลือ','ล็อก','พร้อมขาย','แยกสถานะ','กำลังโอน','ต้นทุน/หน่วย',''],rows)+'<p class="muted">สต็อกคงเหลือรวมเฉพาะคลังที่พร้อมขายและล็อกจอง ไม่รวมแยกสถานะหรือระหว่างโอน</p>'+btn24('ปิด','closeModal()'))}
 function openCatalogSerials(id){
-  const product=find(id);
-  if(!product||(!allowed('stock')&&!allowed('stockReport')))return;
-  const scroll=modal.scrollTop;
-  viewSerials(id);
-  if(!modal.open)return;
-  const back=()=>{skuDetails25(product.sku);modal.scrollTop=scroll};
-  modal.querySelector('h2')?.setAttribute('data-catalog-serials','');
-  modal.querySelectorAll('button[onclick="closeModal()"],.modalClose19').forEach(button=>{
-    if(!button.classList.contains('modalClose19'))button.textContent=t17('ย้อนกลับ','Back');
-    button.removeAttribute('onclick');
-    const replacement=button.cloneNode(true);
-    replacement.addEventListener('click',back);
-    button.replaceWith(replacement);
-  });
-  modal.addEventListener('cancel',event=>{
-    if(!modal.querySelector('[data-catalog-serials]'))return;
-    event.preventDefault();
-    back();
-  },{once:true,signal:catalogSerialSignal()});
-}
-let catalogSerialController;
-function catalogSerialSignal(){
-  catalogSerialController?.abort();
-  catalogSerialController=new AbortController();
-  return catalogSerialController.signal;
+  if(find(id)&&(allowed('stock')||allowed('stockReport')))viewSerials(id);
 }
 function editServicePrice(index){
   if(!canAction('sku'))return;
@@ -4701,9 +4691,110 @@ function setTextSize(value,persist=true){
   if(persist){try{localStorage.setItem(textSizeKey,String(uiTextSize))}catch{}}
 }
 setTextSize(uiTextSize,false);
+const viewBackStack=[];
+let lastWorkspaceView=null,restoringWorkspaceView=false;
+function workspaceView(){
+  const account=currentUser()?.id;
+  return {account,page,docTab:docTab16,adminTab:adminTab18,
+    key:JSON.stringify([account,page,page==='docs'?docTab16:page==='admin'?adminTab18:null])};
+}
+function previousWorkspaceView(){
+  while(viewBackStack.length){
+    const previous=viewBackStack.at(-1);
+    if(previous.account===currentUser()?.id&&
+      (inventoryPages26.includes(previous.page)?inventoryAccess26(previous.page):allowed(previous.page)))return previous;
+    viewBackStack.pop();
+  }
+  return null;
+}
+function goBackWorkspace(){
+  if(modal.open){goBackDialog();return}
+  const previous=previousWorkspaceView();
+  if(!previous)return;
+  viewBackStack.pop();
+  restoringWorkspaceView=true;
+  try{
+    if(previous.page==='docs')docTab16=previous.docTab;
+    if(previous.page==='admin')adminTab18=previous.adminTab;
+    nav(previous.page);
+    window.scrollTo(0,previous.scroll);
+  }finally{restoringWorkspaceView=false}
+}
+function trackWorkspaceView(){
+  const current=workspaceView();
+  if(!lastWorkspaceView||lastWorkspaceView.account!==current.account)viewBackStack.length=0;
+  else if(current.key!==lastWorkspaceView.key&&!restoringWorkspaceView){
+    viewBackStack.push({...lastWorkspaceView,scroll:window.scrollY});
+    if(viewBackStack.length>40)viewBackStack.shift();
+  }
+  lastWorkspaceView=current;
+}
+function addWorkspaceBackButton(){
+  if(!previousWorkspaceView())return;
+  const back=document.createElement('button');
+  back.className='secondary workspace-back';
+  back.type='button';
+  back.textContent=t17('ย้อนกลับ','Back');
+  back.addEventListener('click',goBackWorkspace);
+  app.prepend(back);
+}
+const dialogBackStack=[];
+const openBeforeHistory=openModal;
+const closeBeforeHistory=closeModal;
+closeModal=function(){
+  dialogBackStack.length=0;
+  closeBeforeHistory();
+};
+function canRestoreDialog(){
+  // Do not reopen a payment or stale edit form after its underlying transaction changes.
+  return !modal.querySelector('form, input[type=file], [onclick*="commit"], [onclick^="save"]');
+}
+openModal=function(html){
+  if(modal.open&&canRestoreDialog()){
+    dialogBackStack.push({nodes:[...modal.childNodes],scroll:modal.scrollTop,
+      focus:document.activeElement,view:workspaceView().key});
+    if(dialogBackStack.length>12)dialogBackStack.shift();
+  }
+  openBeforeHistory(html);
+  if(modal.open){modal.scrollTop=0;addDialogBackButton()}
+};
+function goBackDialog(){
+  const previous=dialogBackStack.pop();
+  if(!previous||previous.view!==workspaceView().key){closeModal();return}
+  modal.replaceChildren(...previous.nodes);
+  const paper=modal.querySelector('.paper-preview');
+  if(paper&&!paper.dataset.prepared)preparePaperPreview();
+  else paperPreviewReady=Promise.resolve();
+  modal.scrollTop=previous.scroll;
+  if(modal.contains(previous.focus))previous.focus.focus({preventScroll:true});
+  addDialogBackButton();
+}
+function addDialogBackButton(){
+  if(!modal.open||modal.querySelector('.dialog-back'))return;
+  const back=document.createElement('button');
+  back.type='button';
+  back.className='secondary dialog-back';
+  back.textContent=t17('ย้อนกลับ','Back');
+  back.addEventListener('click',goBackDialog);
+  const toolbar=modal.querySelector('.paper-toolbar');
+  if(toolbar)toolbar.prepend(back);
+  else modal.prepend(back);
+}
+modal.addEventListener('cancel',event=>{event.preventDefault();goBackDialog()});
+modal.addEventListener('close',()=>{if(!modal.open)dialogBackStack.length=0});
+modal.addEventListener('click',event=>{
+  const button=event.target.closest('button[onclick="closeModal()"]');
+  if(!button||!dialogBackStack.length||!['ปิด','กลับ','ย้อนกลับ','Close','Back'].includes(button.textContent.trim()))return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  goBackDialog();
+},true);
+new MutationObserver(addDialogBackButton).observe(modal,{childList:true});
 const renderWithSideMenu=render;
 render=function(){
+  trackWorkspaceView();
   renderWithSideMenu();
+  addWorkspaceBackButton();
   syncSideMenu();
   labelNavButtons();
   document.getElementById('textSizeControls').setAttribute('aria-label',t17('ขนาดตัวอักษร','Text size'));
