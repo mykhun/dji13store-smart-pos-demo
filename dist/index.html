@@ -242,9 +242,50 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .pos-grid17.pos-compact{grid-template-columns:minmax(0,1fr);grid-template-areas:"customer" "items" "payment"}
 }
 @media screen{
-  body.side-menu-hidden #sideMenu{display:none}
-  body.side-menu-hidden main{margin-left:0}
-  #sideMenuToggle{width:44px;height:44px;padding:0;font-size:21px}
+  main{margin-left:0}
+  #sideMenuToggle,#sideMenuClose{
+    display:grid;place-items:center;width:44px;height:44px;padding:0;
+    color:#263853;background:#edf2f8;border:1px solid #dde5ef;border-radius:14px;
+  }
+  #sideMenuToggle:active,#sideMenuClose:active{background:#dfe8f3;transform:scale(.95)}
+  .side-menu-icon{width:20px;height:16px;border:1.6px solid currentColor;border-radius:4px;position:relative}
+  .side-menu-icon::before{content:"";position:absolute;inset:0 auto 0 5px;border-left:1.6px solid currentColor}
+  #sideMenuShade{
+    position:fixed;inset:0;z-index:20;background:rgba(20,36,59,.25);
+    opacity:0;visibility:hidden;pointer-events:none;touch-action:none;
+    transition:opacity 240ms ease,visibility 0s linear 240ms;
+  }
+  #sideMenu{
+    position:fixed;z-index:21;
+    inset:max(8px,env(safe-area-inset-top)) auto max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    width:min(322px,calc(100% - 24px));overflow:auto;overscroll-behavior:contain;
+    display:flex;flex-direction:column;gap:10px;padding:14px;
+    color:#1b2b43;background:#f9fbfe;border:1px solid #fff;border-radius:24px;
+    box-shadow:0 20px 56px #14243b38;
+    transform:translateX(calc(-100% - 64px));opacity:0;visibility:hidden;pointer-events:none;
+    transition:transform 280ms cubic-bezier(.32,.72,0,1),opacity 220ms ease,visibility 0s linear 280ms;
+  }
+  body.side-menu-open #sideMenu,body.side-menu-open #sideMenuShade{
+    visibility:visible;pointer-events:auto;opacity:1;transition-delay:0s;
+  }
+  body.side-menu-open #sideMenu{transform:translateX(0)}
+  .side-menu-head{
+    position:sticky;top:-14px;z-index:1;display:flex;align-items:center;justify-content:space-between;
+    gap:8px;padding:8px 4px 12px;background:#f9fbfe;border-bottom:1px solid #e4ebf3;
+  }
+  #sideMenu h2{color:#15263d;font-size:19px;margin:0}
+  #sideMenu small{color:#546780;letter-spacing:.06em}
+  #sideMenuClose{font-size:24px;line-height:1;flex-shrink:0}
+  #sideMenu nav{display:grid;overflow:visible;gap:4px;margin:4px 0}
+  #sideMenu nav button{
+    min-height:46px;width:100%;padding:8px 10px;border-radius:12px;
+    color:#324763;white-space:normal;box-shadow:none;font-size:15px;
+  }
+  #sideMenu nav button:hover{background:#eef3f9}
+  #sideMenu nav button.active{color:#1c3d60;background:#e7effb;border-color:#d7e5f8;font-weight:700}
+  #sideMenu .nav-symbol29{width:28px;height:28px;flex-basis:28px;background:#eaf0f8;color:#314865}
+  #sideMenu nav button.active .nav-symbol29{background:#d4e4fa;color:#214d7d}
+  #sideMenu .foot{color:#546780;border-color:#e4ebf3}
   .pos-buyer-extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;border-top:1px solid #e4ebee;margin-top:8px;padding-top:8px}
   .pos-buyer-extra h4,.pos-buyer-extra label:first-of-type{grid-column:1/-1}
   .pos-buyer-extra h4{margin:0;color:#375463}
@@ -263,12 +304,8 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .doc-actions21:empty{display:none}
 }
 @media screen and (max-width:1180px){
-  #sideMenu{position:fixed;inset:64px auto 0 0;width:min(285px,85vw);z-index:8;padding:16px;background:#14243b}
-  #sideMenu nav{display:flex;flex-direction:column;align-items:stretch;overflow:visible}
-  #sideMenu nav button,.pos-compact button,.pos-compact input,.pos-compact select,.pos-sale-details button,.pos-sale-details select{min-height:44px}
+  .pos-compact button,.pos-compact input,.pos-compact select,.pos-sale-details button,.pos-sale-details select{min-height:44px}
   .pos-compact input,.pos-compact select,.pos-sale-details select{font-size:16px}
-  main{margin-left:0}
-  header{z-index:9}
 }
 @media screen and (min-width:760px) and (max-width:900px){
   .pos-grid17.pos-compact{grid-template-columns:minmax(0,1.2fr) minmax(295px,1fr);grid-template-areas:"items customer" "items payment";gap:12px}
@@ -276,8 +313,11 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 @media screen and (max-width:759px){
   .pos-grid17.pos-compact{grid-template-areas:"items" "customer" "payment"}
 }
-@media print{.paper-toolbar,#sideMenuToggle{display:none!important}}
-</style></head><body><aside id="sideMenu"><h2>▰ DJI13STORE</h2><small>SMART POS • BUSINESS OS</small><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" onclick="setSideMenu(!sideMenuOpen)">☰</button><b>Retail Operations</b> <span class="badge">DEMO</span></div><div class="row" id="userBar"></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
+@media screen and (prefers-reduced-motion:reduce){
+  #sideMenu,#sideMenuShade,#sideMenuToggle,#sideMenuClose{transition:none}
+}
+@media print{.paper-toolbar,#sideMenuToggle,#sideMenuShade,#sideMenu{display:none!important}}
+</style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="setSideMenu(true)"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><div class="row" id="userBar"></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
 const A='13Store',B='DroneInno', companies=[A,B], supplier={[A]:'Azure',[B]:'BigCam'}, fmt=n=>{let c='THB';try{c=JSON.parse(localStorage.getItem('dji13-demo-smartpos-system-v1')||'{}').currency||'THB'}catch{}return (c==='THB'?'฿':c+' ')+Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}, esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), date=()=>new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}), badge=c=>'<span class="badge '+(c===B?'green':'')+'">'+c+'</span>';
 const seed=[['D001','DJI Mini 4 Pro','Drone',25900,21800,5,4],['D002','DJI Air 3S','Drone',37900,32500,3,2],['D003','DJI Avata 2','Drone',19900,16500,0,5],['C001','Osmo Pocket 3','Camera',17900,14500,7,3],['C002','Osmo Action 5 Pro','Camera',12900,10000,5,6],['M001','DJI Mic 2','Audio',11900,9100,4,8],['M002','DJI Mic Mini','Audio',5490,4100,0,9],['X001','DJI ND Filter Set','Accessory',1890,1200,12,5],['X002','Intelligent Flight Battery','Accessory',3490,2600,10,7]];
 function fresh(){return {stock:seed.flatMap(([sku,name,cat,price,cost,a,b])=>companies.map((company,i)=>({id:sku+'-'+i,sku,name,cat,price,cost,company,qty:i?b:a}))),sales:[],purchases:[],transfers:[],quotes:[]}}
@@ -4047,27 +4087,42 @@ app.insertAdjacentHTML('beforebegin',
   '<button class="secondary" onclick="loadExecutiveSamples()">เพิ่มชุดตัวอย่าง CEO</button>'+
   '<button class="secondary" onclick="resetInteractiveDemo()">เริ่มเดโมใหม่</button></div></section>');
 
-const tabletMenu=window.matchMedia('(max-width:1180px)');
-let sideMenuOpen=!tabletMenu.matches;
+const sideMenu=document.getElementById('sideMenu');
+const sideMenuToggle=document.getElementById('sideMenuToggle');
+const sideMenuClose=document.getElementById('sideMenuClose');
+const mainContent=document.querySelector('main');
 function setSideMenu(open){
-  sideMenuOpen=open;
-  document.body.classList.toggle('side-menu-hidden',!open);
-  const toggle=document.getElementById('sideMenuToggle');
-  const label=open?t17('ซ่อนเมนูด้านข้าง','Hide sidebar'):t17('แสดงเมนูด้านข้าง','Show sidebar');
-  toggle.setAttribute('aria-label',label);
-  toggle.setAttribute('aria-expanded',String(open));
-  toggle.title=label;
+  document.body.classList.toggle('side-menu-open',open);
+  sideMenu.inert=!open;
+  mainContent.inert=open;
+  sideMenuToggle.setAttribute('aria-expanded',String(open));
+  (open?sideMenuClose:sideMenuToggle).focus({preventScroll:true});
+}
+function labelSideMenu(){
+  sideMenuToggle.setAttribute('aria-label',t17('เปิดเมนูด้านข้าง','Open sidebar'));
+  sideMenuToggle.title=sideMenuToggle.getAttribute('aria-label');
+  sideMenuClose.setAttribute('aria-label',t17('ปิดเมนูด้านข้าง','Close sidebar'));
 }
 const renderWithSideMenu=render;
-render=function(){renderWithSideMenu();setSideMenu(sideMenuOpen)};
-tabletMenu.addEventListener('change',event=>setSideMenu(!event.matches));
-document.getElementById('sideMenu').addEventListener('click',event=>{
-  if(tabletMenu.matches&&event.target.closest('nav button'))setSideMenu(false);
-});
-document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&tabletMenu.matches&&sideMenuOpen&&!modal.open){
+render=function(){renderWithSideMenu();labelSideMenu()};
+const sideMenuShade=document.getElementById('sideMenuShade');
+sideMenuShade.addEventListener('click',()=>setSideMenu(false));
+sideMenuShade.addEventListener('wheel',event=>event.preventDefault(),{passive:false});
+sideMenu.addEventListener('click',event=>{
+  if(event.target.closest('nav button'))setSideMenu(false);
+},true);
+sideMenu.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+    event.preventDefault();
     setSideMenu(false);
-    document.getElementById('sideMenuToggle').focus();
+  }
+  if(event.key==='Tab'){
+    const buttons=sideMenu.querySelectorAll('button:not(:disabled)');
+    const first=buttons[0],last=buttons[buttons.length-1];
+    if(event.shiftKey?document.activeElement===first:document.activeElement===last){
+      event.preventDefault();
+      (event.shiftKey?last:first).focus();
+    }
   }
 });
 modal.addEventListener('toggle',event=>{
