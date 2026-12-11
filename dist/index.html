@@ -289,10 +289,11 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .pos-suggestions [role=option]:hover,.pos-suggestions [aria-selected=true]{background:#e5f4ee}
   .paper-toolbar{position:sticky;top:0;left:0;z-index:6;display:flex;justify-content:flex-end;gap:8px;width:100%;margin-bottom:12px;pointer-events:none}
   .paper-action{position:relative;pointer-events:auto}
-  .paper-action summary{display:grid;place-items:center;list-style:none;width:44px;height:44px;font-size:26px;line-height:1;color:#203653;background:#f0f5fa;border:1px solid #cedbe7;border-radius:10px;cursor:pointer}
-  .paper-action summary::-webkit-details-marker{display:none}
-  .paper-action[open] summary{background:#deeee9;border-color:#87b9ae}
-  .paper-action>button,.paper-action>a{position:absolute;right:0;top:calc(100% + 5px);display:flex;align-items:center;min-height:44px;white-space:nowrap;padding:8px 14px;border-radius:8px;box-shadow:0 5px 18px #17223530}
+  .paper-action>:is(button,a){display:grid;place-items:center;text-decoration:none;width:44px;height:44px;padding:0;font-size:24px;line-height:1;color:#203653;background:#f0f5fa;border:1px solid #cedbe7;border-radius:10px;cursor:pointer}
+  .paper-action:hover>:is(button,a),.paper-action:focus-within>:is(button,a){background:#deeee9;border-color:#87b9ae}
+  .paper-action-label{position:absolute;right:0;top:calc(100% + 6px);padding:6px 10px;border-radius:8px;background:#23364f;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none;opacity:0;visibility:hidden;transition:opacity 120ms ease}
+  .paper-action:focus-within .paper-action-label{opacity:1;visibility:visible}
+  @media(hover:hover){.paper-action:hover .paper-action-label{opacity:1;visibility:visible}}
   .doc-actions21:empty{display:none}
 }
 @media screen and (max-width:1180px){
@@ -342,7 +343,55 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   }
   .pos-compact .pos-customer{grid-column:auto}
 }
-</style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="setSideMenu(true)"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><div class="row"><div id="textSizeControls" role="group"><button id="textSmaller" type="button" onclick="setTextSize(uiTextSize-1)">A−</button><button id="textBigger" type="button" onclick="setTextSize(uiTextSize+1)">A+</button></div><div class="row" id="userBar"></div></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
+@media screen{
+  main{--workspace-gutter:clamp(12px,2vw,30px);container-type:inline-size}
+  #app,#app:has(.pos-compact){max-width:none;padding-inline:var(--workspace-gutter)}
+  main #demoControls,main:has(.pos-compact) #demoControls{
+    max-width:none;margin:12px var(--workspace-gutter)!important;padding:12px 16px;
+  }
+  #demoControls>.row{align-items:end;gap:8px 12px;flex-wrap:wrap}
+  #demoControls strong{align-self:center}
+  #demoControls label{margin:0}
+  #demoControls button,#demoControls select{min-height:42px}
+  .dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pos-tools h4{flex-basis:100%;margin:0;color:#375463;font-size:inherit}
+  .pos-tools{padding:10px 0 0;border-top:1px solid #e4ebee}
+  .inventory-back{margin-bottom:10px}
+  .pos-sale-details select{width:100%;min-width:0}
+}
+@media screen and (min-width:760px){
+  body{--dock-width:68px}
+  body.side-menu-expanded{--dock-width:248px}
+  main{margin-left:var(--dock-width);min-width:0}
+  #sideMenu{
+    position:fixed;inset:0 auto 0 0;width:var(--dock-width);box-sizing:border-box;
+    visibility:visible;opacity:1;pointer-events:auto;transform:none;transition:none;
+    border-radius:0;border:0;border-right:1px solid #dde5ef;box-shadow:none;padding:10px;
+    scrollbar-width:thin;
+  }
+  #sideMenuShade,#sideMenuClose{display:none}
+  #sideMenu .side-menu-head{min-height:54px;top:-10px}
+  body:not(.side-menu-expanded) #sideMenu :is(.side-menu-head,.side-menu-label,.foot){display:none}
+  body:not(.side-menu-expanded) #sideMenu nav button{position:relative;justify-content:center;padding:5px}
+  body:not(.side-menu-expanded) #sideMenu nav .badge{
+    position:absolute;top:1px;right:1px;margin:0!important;padding:1px 4px;font-size:10px;
+    line-height:1.2;min-width:14px;text-align:center;
+  }
+}
+@media screen{
+  @container (max-width:1220px){
+    .pos-grid17.pos-compact{grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr);grid-template-areas:"items customer" "items payment"}
+    .pos-compact .pos-customer{grid-column:auto}
+  }
+  @container (max-width:690px){
+    .pos-grid17.pos-compact{grid-template-columns:minmax(0,1fr);grid-template-areas:"items" "customer" "payment"}
+  }
+  @container (min-width:820px){
+    .pos-sale-details .pos-context17{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:12px}
+    .pos-sale-details .pos-context17>div:last-child button{width:100%}
+  }
+}
+</style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><div class="row"><div id="textSizeControls" role="group"><button id="textSmaller" type="button" onclick="setTextSize(uiTextSize-1)">A−</button><button id="textBigger" type="button" onclick="setTextSize(uiTextSize+1)">A+</button></div><div class="row" id="userBar"></div></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
 const A='13Store',B='DroneInno', companies=[A,B], supplier={[A]:'Azure',[B]:'BigCam'}, fmt=n=>{let c='THB';try{c=JSON.parse(localStorage.getItem('dji13-demo-smartpos-system-v1')||'{}').currency||'THB'}catch{}return (c==='THB'?'฿':c+' ')+Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}, esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), date=()=>new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}), badge=c=>'<span class="badge '+(c===B?'green':'')+'">'+c+'</span>';
 const seed=[['D001','DJI Mini 4 Pro','Drone',25900,21800,5,4],['D002','DJI Air 3S','Drone',37900,32500,3,2],['D003','DJI Avata 2','Drone',19900,16500,0,5],['C001','Osmo Pocket 3','Camera',17900,14500,7,3],['C002','Osmo Action 5 Pro','Camera',12900,10000,5,6],['M001','DJI Mic 2','Audio',11900,9100,4,8],['M002','DJI Mic Mini','Audio',5490,4100,0,9],['X001','DJI ND Filter Set','Accessory',1890,1200,12,5],['X002','Intelligent Flight Battery','Accessory',3490,2600,10,7]];
 function fresh(){return {stock:seed.flatMap(([sku,name,cat,price,cost,a,b])=>companies.map((company,i)=>({id:sku+'-'+i,sku,name,cat,price,cost,company,qty:i?b:a}))),sales:[],purchases:[],transfers:[],quotes:[]}}
@@ -798,7 +847,7 @@ for(let d of db.sales){if(!d.isoDate){let m=String(d.date||'').match(/^(\d{1,2})
 let dashBranch='All',dashSeller='All',dashBU='All',dashStart=todayISO().slice(0,7)+'-01',dashEnd=todayISO(),dashGroup='company';
 const commit16=commitSale;commitSale=function(){let n=db.sales.length;commit16();db.sales.slice(n).forEach(d=>{d.seller=myName();d.isoDate=todayISO()});if(db.sales.length>n){save();render()}};
 function dashRows(){return db.sales.filter(d=>!d.voided&&(dashBranch==='All'||d.branch===dashBranch)&&(dashSeller==='All'||d.seller===dashSeller)&&(dashBU==='All'||(d.center||d.channel)===dashBU)&&(d.isoDate?d.isoDate>=dashStart&&d.isoDate<=dashEnd:true))}
-function dashboard(){let rows=dashRows(),all=sum(rows.map(d=>d.amount)),daily=rows.filter(d=>d.isoDate===todayISO()),monthly=rows.filter(d=>d.isoDate?.startsWith(todayISO().slice(0,7))),colors=['#2563eb','#16a34a','#f59e0b','#8b5cf6','#ef4444','#64748b'];let pie=(data,label)=>{let grouped={};data.forEach(d=>{let k=dashGroup==='center'?d.center||d.channel:d[dashGroup]||'ไม่ระบุ';grouped[k]=(grouped[k]||0)+d.amount});let total=sum(Object.values(grouped)),at=0,segments=Object.entries(grouped).map(([k,v],i)=>{let from=at;at+=total?v/total*100:0;return {k,v,color:colors[i%colors.length],from,to:at}});return '<div class="panel"><h3>'+label+'</h3><div class="pie16" style="background:'+(total?'conic-gradient('+segments.map(s=>s.color+' '+s.from+'% '+s.to+'%').join(',')+')':'#e2e8f0')+'"><div>'+fmt(total)+'</div></div>'+segments.map(s=>'<div class="row between line"><span><i style="display:inline-block;width:12px;height:12px;background:'+s.color+';border-radius:3px"></i> '+esc(s.k)+'</span><b>'+fmt(s.v)+'</b></div>').join('')+'</div>'};return heading('Dashboard / ภาพรวม','ยอดขายรายวันและรายเดือน')+'<div class="panel row"><label>สาขา<select onchange="dashBranch=this.value;render()">'+opts(['All',...branches],dashBranch)+'</select></label><label>ผู้ขาย<select onchange="dashSeller=this.value;render()">'+opts(['All',...new Set(db.sales.map(d=>d.seller).filter(Boolean))],dashSeller)+'</select></label><label>BU / Cost Center<select onchange="dashBU=this.value;render()">'+opts(['All',...centers],dashBU)+'</select></label><label>จากวันที่<input type="date" value="'+dashStart+'" onchange="dashStart=this.value;render()"></label><label>ถึงวันที่<input type="date" value="'+dashEnd+'" onchange="dashEnd=this.value;render()"></label><label>แสดงตาม<select onchange="dashGroup=this.value;render()">'+opts(['company','branch','seller','center','channel'],dashGroup)+'</select></label></div><div class="grid" style="margin:16px 0"><div class="panel"><p>ยอดขายช่วงที่เลือก</p><div class="money">'+fmt(all)+'</div></div><div class="panel"><p>กำไรขั้นต้น</p><div class="money">'+fmt(all-sum(rows.map(d=>d.cost)))+'</div></div></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">'+pie(daily,'ยอดขายวันนี้ / Daily sales')+pie(monthly,'ยอดขายเดือนนี้ / Monthly sales')+pie(rows,'ช่วงเวลาที่เลือก / Selected period')+'</div><p class="muted">รายการเก่าที่ไม่มีวันที่มาตรฐานแสดงเฉพาะยอดรวมช่วงที่เลือก</p>'}
+function dashboard(){let rows=dashRows(),all=sum(rows.map(d=>d.amount)),daily=rows.filter(d=>d.isoDate===todayISO()),monthly=rows.filter(d=>d.isoDate?.startsWith(todayISO().slice(0,7))),colors=['#2563eb','#16a34a','#f59e0b','#8b5cf6','#ef4444','#64748b'];let pie=(data,label)=>{let grouped={};data.forEach(d=>{let k=dashGroup==='center'?d.center||d.channel:d[dashGroup]||'ไม่ระบุ';grouped[k]=(grouped[k]||0)+d.amount});let total=sum(Object.values(grouped)),at=0,segments=Object.entries(grouped).map(([k,v],i)=>{let from=at;at+=total?v/total*100:0;return {k,v,color:colors[i%colors.length],from,to:at}});return '<div class="panel"><h3>'+label+'</h3><div class="pie16" style="background:'+(total?'conic-gradient('+segments.map(s=>s.color+' '+s.from+'% '+s.to+'%').join(',')+')':'#e2e8f0')+'"><div>'+fmt(total)+'</div></div>'+segments.map(s=>'<div class="row between line"><span><i style="display:inline-block;width:12px;height:12px;background:'+s.color+';border-radius:3px"></i> '+esc(s.k)+'</span><b>'+fmt(s.v)+'</b></div>').join('')+'</div>'};return heading('Dashboard / ภาพรวม','ยอดขายรายวันและรายเดือน')+'<div class="panel row"><label>สาขา<select onchange="dashBranch=this.value;render()">'+opts(['All',...branches],dashBranch)+'</select></label><label>ผู้ขาย<select onchange="dashSeller=this.value;render()">'+opts(['All',...new Set(db.sales.map(d=>d.seller).filter(Boolean))],dashSeller)+'</select></label><label>BU / Cost Center<select onchange="dashBU=this.value;render()">'+opts(['All',...centers],dashBU)+'</select></label><label>จากวันที่<input type="date" value="'+dashStart+'" onchange="dashStart=this.value;render()"></label><label>ถึงวันที่<input type="date" value="'+dashEnd+'" onchange="dashEnd=this.value;render()"></label><label>แสดงตาม<select onchange="dashGroup=this.value;render()">'+opts(['company','branch','seller','center','channel'],dashGroup)+'</select></label></div><div class="grid dashboard-kpis" style="margin:16px 0"><div class="panel"><p>ยอดขายช่วงที่เลือก</p><div class="money">'+fmt(all)+'</div></div><div class="panel"><p>กำไรขั้นต้น</p><div class="money">'+fmt(all-sum(rows.map(d=>d.cost)))+'</div></div></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">'+pie(daily,'ยอดขายวันนี้ / Daily sales')+pie(monthly,'ยอดขายเดือนนี้ / Monthly sales')+pie(rows,'ช่วงเวลาที่เลือก / Selected period')+'</div><p class="muted">รายการเก่าที่ไม่มีวันที่มาตรฐานแสดงเฉพาะยอดรวมช่วงที่เลือก</p>'}
 let quoteCompany16=A,docTab16='sale';db.invoices??=[];
 const fresh16=fresh;fresh=function(){let d=fresh16();d.invoices=[];return d};
 const quoteEditor16=quoteEditor;quoteEditor=function(){quoteEditor16();let h=document.createElement('label');h.innerHTML='บริษัทออกหัวใบเสนอราคา<select onchange="quoteCompany16=this.value">'+opts(['DJI13STORE',...companies],quoteCompany16)+'</select>';modal.insertBefore(h,modal.children[2]||null)};
@@ -1354,22 +1403,21 @@ function docMoney21(n,d){let c=d.currency||system18.currency||'THB';return esc((
 function docPair21(label,value){return '<div class="doc-pair"><span>'+esc(label)+'</span><strong>'+esc(value??'—')+'</strong></div>'}
 function docHeader21(d,title,sub){let s=sellers[d.company];return '<div class="doc-head"><div><div class="doc-brand">DJI13STORE<span>SMART POS</span></div><div class="doc-company">'+esc(s?.name||'DJI13STORE')+'</div>'+(s?'<div>'+esc(s.address)+'</div><div>'+t17('เลขประจำตัวผู้เสียภาษี','Tax ID')+': '+esc(s.tax)+'</div><div>'+t17('โทรศัพท์','Phone')+': '+esc(s.phone)+'</div>':'')+'</div><div class="doc-heading"><div class="doc-type">'+esc(title)+'</div><div class="doc-sub">'+esc(sub||'')+'</div>'+docPair21(t17('เลขที่เอกสาร','Document no.'),d.id)+docPair21(t17('วันที่ / เวลา (ICT)','Date / time (ICT)'),time18(d))+'</div></div><div class="doc-demo">'+t17('เอกสารตัวอย่าง — ไม่ใช่เอกสารภาษีจริง','DEMO — not a valid tax document')+'</div>'}
 function docSignature21(labels,names=[]){return '<div class="doc-signatures">'+labels.map((l,i)=>'<div><div class="doc-signline">'+esc(names[i]||'')+'</div><strong>'+esc(l)+'</strong><div>'+t17('วันที่','Date')+' __________________</div></div>').join('')+'</div>'}
-function paperAction(icon,label,action){
-  return '<details class="paper-action"><summary aria-label="'+esc(label)+'" title="'+esc(label)+
-    '"><span aria-hidden="true">'+icon+'</span></summary>'+action+'</details>';
+function paperAction(icon,label,tag,attributes){
+  return '<span class="paper-action"><'+tag+' '+attributes+' aria-label="'+esc(label)+'">'+
+    '<span aria-hidden="true">'+icon+'</span></'+tag+'><span class="paper-action-label" aria-hidden="true">'+
+    esc(label)+'</span></span>';
 }
 function paperToolbar(bundle=false){
-  const print=t17('พิมพ์ / บันทึก PDF','Print / Save PDF');
-  const close=t17('ปิด','Close');
-  return '<div class="paper-toolbar" role="toolbar" aria-label="'+esc(t17('คำสั่งเอกสาร','Document actions'))+'">'+
-    paperAction('🖨︎',print,btn24(bundle?t17('พิมพ์ทั้งชุด / บันทึก PDF','Print entire set / Save PDF'):print,'printCurrentPaper()','primary'))+
-    paperAction('×',close,btn24(close,'closeModal()'))+'</div>';
+  const print=bundle?t17('พิมพ์ทั้งชุด / บันทึก PDF','Print entire set / Save PDF'):t17('พิมพ์ / บันทึก PDF','Print / Save PDF');
+  return '<div class="paper-toolbar" role="group" aria-label="'+esc(t17('คำสั่งเอกสาร','Document actions'))+'">'+
+    paperAction('🖨︎',print,'button','type="button" onclick="printCurrentPaper()"')+
+    paperAction('×',t17('ปิด','Close'),'button','type="button" onclick="closeModal()"')+'</div>';
 }
 function paperEvidence(file,label=t17('ดาวน์โหลดหลักฐาน','Download evidence')){
   if(!file?.data)return;
   modal.querySelector('.paper-toolbar .paper-action:last-child')?.insertAdjacentHTML('beforebegin',
-    paperAction('⇩',label,'<a class="secondary" download="'+esc(file.name||'payment-evidence')+
-      '" href="'+esc(file.data)+'">'+esc(label)+'</a>'));
+    paperAction('⇩',label,'a','download="'+esc(file.name||'payment-evidence')+'" href="'+esc(file.data)+'"'));
 }
 function docOpen21(html,classes=''){
   openModal(paperToolbar()+'<article class="print-doc21 '+classes+'">'+html+'</article><div class="doc-actions21 row"></div>');
@@ -1470,7 +1518,6 @@ function deliveryNote(index){
 }
 async function printCurrentPaper(){
   const doc=modal.querySelector('.print-doc21');
-  modal.querySelectorAll('.paper-action[open]').forEach(action=>action.open=false);
   if(!doc)return;
   await Promise.all([document.fonts.ready,...[...modal.querySelectorAll('.print-doc21 img')].map(img=>img.decode().catch(()=>{}))]);
   if(modal.open&&modal.contains(doc))window.print();
@@ -1728,7 +1775,8 @@ function heldSalesAtBranch(){
 function posTools(){
   const held=right24('holdOrders');
   const heldCount=held?heldSalesAtBranch().length:0;
-  return '<div class="pos-tools" role="group" aria-label="'+t17('เครื่องมือขาย','Sales tools')+'">'+
+  return '<div class="pos-tools" role="group" aria-labelledby="posToolsTitle"><h4 id="posToolsTitle">'+
+    t17('เครื่องมือเพิ่มเติม','More sales tools')+'</h4>'+
     (held?btn24(t17('พักบิล','Hold order'),'hold24()')+
       '<button class="secondary" onclick="openHeldSales()">'+t17('บิลที่พักไว้','Held orders')+
       (heldCount?' <span class="badge">'+heldCount+'</span>':'')+'</button>':'')+
@@ -4132,7 +4180,7 @@ function loadExecutiveSamples(){
   }))render();
 }
 app.insertAdjacentHTML('beforebegin',
-  '<section id="demoControls" class="panel" aria-label="โหมดทดลอง" style="margin:12px 0">'+
+  '<section id="demoControls" class="panel" aria-label="โหมดทดลอง">'+
   '<div class="row"><strong>เดโม · ข้อมูลตัวอย่าง</strong>'+
   '<label>บทบาททดลอง / Demo role<select id="demoRole" onchange="switchDemoRole(this.value)">'+
   '<option value="demo-admin">ผู้ดูแลระบบ</option><option value="demo-branch-staff">Branch staff / พนักงานสาขา</option></select></label>'+
@@ -4145,17 +4193,77 @@ const sideMenu=document.getElementById('sideMenu');
 const sideMenuToggle=document.getElementById('sideMenuToggle');
 const sideMenuClose=document.getElementById('sideMenuClose');
 const mainContent=document.querySelector('main');
+const dockedMenu=matchMedia('(min-width:760px)');
+const sidebarKey='dji13-demo-sidebar-expanded';
+let sidebarExpanded=false;
+try{sidebarExpanded=localStorage.getItem(sidebarKey)==='true'}catch{}
+let mobileMenuOpen=false;
+function syncSideMenu(){
+  const docked=dockedMenu.matches;
+  const overlayOpen=!docked&&mobileMenuOpen;
+  document.body.classList.toggle('side-menu-open',overlayOpen);
+  document.body.classList.toggle('side-menu-expanded',docked&&sidebarExpanded);
+  sideMenu.inert=!docked&&!overlayOpen;
+  mainContent.inert=overlayOpen;
+  sideMenu.setAttribute('role',docked?'complementary':'dialog');
+  if(docked)sideMenu.removeAttribute('aria-modal');
+  else sideMenu.setAttribute('aria-modal','true');
+  if(docked)sideMenuToggle.removeAttribute('aria-haspopup');
+  else sideMenuToggle.setAttribute('aria-haspopup','dialog');
+  sideMenuToggle.setAttribute('aria-expanded',String(docked?sidebarExpanded:overlayOpen));
+  const label=docked&&sidebarExpanded?t17('พับเมนูเหลือไอคอน','Collapse sidebar to icons'):
+    t17('เปิดเมนูด้านข้าง','Expand sidebar');
+  sideMenuToggle.setAttribute('aria-label',label);
+  sideMenuToggle.title=label;
+  sideMenuClose.setAttribute('aria-label',t17('ปิดเมนูด้านข้าง','Close sidebar'));
+}
+function toggleSideMenu(){
+  if(!dockedMenu.matches){setSideMenu(true);return}
+  sidebarExpanded=!sidebarExpanded;
+  try{localStorage.setItem(sidebarKey,String(sidebarExpanded))}catch{}
+  syncSideMenu();
+}
 function setSideMenu(open){
-  document.body.classList.toggle('side-menu-open',open);
-  sideMenu.inert=!open;
-  mainContent.inert=open;
-  sideMenuToggle.setAttribute('aria-expanded',String(open));
+  mobileMenuOpen=open;
+  syncSideMenu();
   (open?sideMenuClose:sideMenuToggle).focus({preventScroll:true});
 }
-function labelSideMenu(){
-  sideMenuToggle.setAttribute('aria-label',t17('เปิดเมนูด้านข้าง','Open sidebar'));
-  sideMenuToggle.title=sideMenuToggle.getAttribute('aria-label');
-  sideMenuClose.setAttribute('aria-label',t17('ปิดเมนูด้านข้าง','Close sidebar'));
+dockedMenu.addEventListener('change',()=>{
+  const hadFocus=sideMenu.contains(document.activeElement);
+  mobileMenuOpen=false;
+  syncSideMenu();
+  if(hadFocus&&!dockedMenu.matches)sideMenuToggle.focus({preventScroll:true});
+});
+function labelNavButtons(){
+  sideMenu.querySelectorAll('nav button').forEach(button=>{
+    const labels=[...button.childNodes].filter(node=>node.nodeType===Node.TEXT_NODE);
+    const label=labels.map(node=>node.textContent).join('').trim();
+    if(!label)return;
+    const text=document.createElement('span');
+    text.className='side-menu-label';
+    text.textContent=label;
+    button.querySelector('.nav-symbol29')?.setAttribute('aria-hidden','true');
+    labels[0].replaceWith(text);
+    labels.slice(1).forEach(node=>node.remove());
+    button.setAttribute('aria-label',label+(button.querySelector('.badge')?' · '+button.querySelector('.badge').textContent:''));
+    button.title=label;
+    if(button.classList.contains('active'))button.setAttribute('aria-current','page');
+  });
+}
+let inventoryReturn=null;
+const navBeforeInventoryReturn=nav;
+nav=function(target){
+  const entering=inventoryPages26.includes(target)&&!inventoryPages26.includes(page)&&inventoryAccess26(target);
+  if(entering)inventoryReturn={page,scroll:window.scrollY};
+  navBeforeInventoryReturn(target);
+  if(entering&&inventoryPages26.includes(page))window.scrollTo(0,0);
+};
+function returnFromInventory(){
+  if(!inventoryReturn||!allowed(inventoryReturn.page))return;
+  const destination=inventoryReturn;
+  inventoryReturn=null;
+  nav(destination.page);
+  window.scrollTo(0,destination.scroll);
 }
 const textSizeKey='dji13-demo-ui-text-size';
 let uiTextSize=0;
@@ -4172,7 +4280,12 @@ setTextSize(uiTextSize,false);
 const renderWithSideMenu=render;
 render=function(){
   renderWithSideMenu();
-  labelSideMenu();
+  syncSideMenu();
+  labelNavButtons();
+  if(inventoryPages26.includes(page)&&inventoryReturn&&allowed(inventoryReturn.page)){
+    app.querySelector('.inventory-tabs26')?.insertAdjacentHTML('afterbegin',
+      '<div class="inventory-back">'+btn24(t17('ย้อนกลับ','Back'),'returnFromInventory()')+'</div>');
+  }
   document.getElementById('textSizeControls').setAttribute('aria-label',t17('ขนาดตัวอักษร','Text size'));
   document.getElementById('textSmaller').setAttribute('aria-label',t17('ลดขนาดตัวอักษร','Decrease text size'));
   document.getElementById('textBigger').setAttribute('aria-label',t17('เพิ่มขนาดตัวอักษร','Increase text size'));
@@ -4181,9 +4294,10 @@ const sideMenuShade=document.getElementById('sideMenuShade');
 sideMenuShade.addEventListener('click',()=>setSideMenu(false));
 sideMenuShade.addEventListener('wheel',event=>event.preventDefault(),{passive:false});
 sideMenu.addEventListener('click',event=>{
-  if(event.target.closest('nav button'))setSideMenu(false);
+  if(!dockedMenu.matches&&event.target.closest('nav button'))setSideMenu(false);
 },true);
 sideMenu.addEventListener('keydown',event=>{
+  if(dockedMenu.matches)return;
   if(event.key==='Escape'){
     event.preventDefault();
     setSideMenu(false);
@@ -4197,13 +4311,6 @@ sideMenu.addEventListener('keydown',event=>{
     }
   }
 });
-modal.addEventListener('toggle',event=>{
-  const action=event.target;
-  if(action.matches('.paper-action[open]')){
-    modal.querySelectorAll('.paper-action[open]').forEach(other=>{if(other!==action)other.open=false});
-  }
-},true);
-
 if(!db.sales.length&&!db.quotes.length&&!db.customers30.length&&!db.executiveSamples)loadExecutiveSamples();
 try { save(); } catch {}
 render();
