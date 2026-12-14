@@ -3153,7 +3153,7 @@ const mayViewRevenue=()=>['dashboard','reports','income'].some(allowed);
 function revenueEntries(){
   const entries=[];
   const add=(d,kind,day,gross,base,vat,cost,currency)=>entries.push({
-    id:d.id,sourceSale:d.sourceSale,kind,day,at:stamp18(d),gross,base,vat,cost,currency,company:d.company||'—',
+    id:d.id,sourceSale:d.sourceSale,reason:d.reportReason||'',kind,day,at:stamp18(d),gross,base,vat,cost,currency,company:d.company||'—',
     branch:d.branch||'—',center:d.center||d.channel||'—',payment:d.payment||'—',seller:d.seller||'—'
   });
   const returnsBySale=new Map();
@@ -3172,13 +3172,13 @@ function revenueEntries(){
       reversed=money17(reversed+amount);
       const cumulativeVat=gross?money17(vat*reversed/gross):0;
       const returnVat=money17(cumulativeVat-reversedVat);
-      add({...sale,id:ret.id,sourceSale:sale.id,timestamp:ret.at},'คืนสินค้า',isoDay18({timestamp:ret.at}),-amount,money17(returnVat-amount),-returnVat,-returnedCost,currency);
+      add({...sale,id:ret.id,sourceSale:sale.id,reportReason:ret.reason,timestamp:ret.at},'คืนสินค้า',isoDay18({timestamp:ret.at}),-amount,money17(returnVat-amount),-returnVat,-returnedCost,currency);
       reversedVat=cumulativeVat;
       reversedCost=money17(reversedCost+returnedCost);
     }
     if(sale.voided){
       const flatVat=money17(vat-reversedVat),amount=money17(gross-reversed);
-      add({...sale,timestamp:sale.voided.at},'กลับรายการบิลยกเลิก',isoDay18({timestamp:sale.voided.at}),-amount,
+      add({...sale,sourceSale:sale.id,reportReason:sale.voided.reason,timestamp:sale.voided.at},'กลับรายการบิลยกเลิก',isoDay18({timestamp:sale.voided.at}),-amount,
         money17(flatVat-amount),-flatVat,money17(reversedCost-cost),currency);
     }
   }
@@ -3210,13 +3210,13 @@ function revenueDetail(entries){
 }
 function revenueNotes(){
   return '<p>คืนสินค้าและบิลยกเลิกแสดงในวันที่บันทึกกลับรายการ ตัวเลข VAT คืนสินค้าปันส่วนจาก VAT ของบิลเดิม รายรับอื่นแสดงแยก เพราะรายการต้นทางยังไม่มีข้อมูล VAT และต้นทุน ใบเสนอราคาและใบวางบิลไม่ถูกนำมารวมยอดขาย</p>'+
-    '<p>รายงานนี้แสดงยอดขายและกำไรขั้นต้นจากรายการใน POS ส่วนงบการเงินต้องใช้ข้อมูลบัญชีอื่นเพิ่มเติม เช่น ค่าใช้จ่าย ภาษีซื้อ และรายการในบัญชีแยกประเภท</p>';
+    '<p>ใน Excel มีสรุปตามบริษัทและสกุลเงิน รายการภาษีขายพร้อมเลขใบลดหนี้ และข้อมูลการชำระแยกตามบิล วันที่รายการปรับยอดใน POS กับวันที่ออกใบลดหนี้อาจต่างกัน ให้ใช้วันที่ในเอกสารภาษีของจริงเมื่อลงบัญชี</p>';
 }
 function unifiedRevenue(){
   const entries=revenueEntries();
   const select=(label,key,values,current)=>'<label>'+label+'<select onchange="'+key+'=this.value;render()">'+
     '<option value="All">ทั้งหมด</option>'+opts(values.filter(v=>v!=='All'),current)+'</select></label>';
-  return heading('รายงานรายได้','สรุปยอดขาย ภาษีขาย ต้นทุน กำไรขั้นต้น และรายรับอื่น')+
+  return heading(t17('รายงานรายได้ / รายงานขาย','Revenue and sales report'),t17('ยอดขาย ภาษีขาย ต้นทุน กำไรขั้นต้น และรายรับอื่น','Sales, output VAT, cost, gross profit and other income'))+
     '<div class="panel row"><label>จากวันที่<input type="date" value="'+esc(revenueFrom)+'" onchange="revenueFrom=this.value;render()"></label>'+
     '<label>ถึงวันที่<input type="date" value="'+esc(revenueTo)+'" onchange="revenueTo=this.value;render()"></label>'+
     select('บริษัท','reportCompany',companies,reportCompany)+select('สาขา','reportBranch',[...branches,'—'],reportBranch)+
@@ -3387,7 +3387,9 @@ function saveRevenueExcel(event){
         sale?.due||'',sale?.invoiceRef||''];
     }),[26,14,31,23,28,22,22,17,11,17,17,14,17,17,32,20,24,30,48,16,17,17,28]);
   const saleIds=new Set(financial.filter(d=>d.kind==='ขายสินค้า').map(d=>d.id));
-  appendSaleItemSheet(book,[...salesById.values()].filter(sale=>saleIds.has(sale.id)));
+  const selectedSales=[...salesById.values()].filter(sale=>saleIds.has(sale.id));
+  appendSaleItemSheet(book,selectedSales);
+  if(financial.length)appendRevenueAccountingSheets(book,financial,salesById,selectedSales);
   if(purchases.length){
     addSheet(t17('เอกสารซื้อและรับเข้า','Purchase documents'),
       ['วันที่','เวลาไทย','ประเภท','เลขเอกสาร','เลขบิลผู้จำหน่าย / PI-PO','อ้างอิง PI-PO','ผู้จำหน่าย','บริษัท','สาขา',
@@ -3406,6 +3408,49 @@ function saveRevenueExcel(event){
   }
   const suffix=entries.length===1?String(entries[0].id).replace(/[^A-Za-z0-9_-]/g,'_'):todayISO();
   XLSX.writeFile(book,(purchases.length?'pos-report-':'revenue-')+suffix+'.xlsx',{compression:true});
+}
+function appendRevenueAccountingSheets(book,entries,salesById,selectedSales){
+  const groups=new Map();
+  for(const row of entries){
+    const key=JSON.stringify([row.company,row.branch,row.currency]);
+    if(!groups.has(key))groups.set(key,{dimensions:[row.company,row.branch,row.currency],entries:[]});
+    groups.get(key).entries.push(row);
+  }
+  appendExcelSheet(book,t17('สรุปบัญชีขาย','Sales accounting summary'),
+    ['บริษัท','สาขา','สกุลเงิน','ยอดขายก่อน VAT','คืนและยกเลิกก่อน VAT','ฐานภาษีสุทธิ',
+      'ภาษีขายสุทธิ','ยอดขายสุทธิรวม VAT','ต้นทุนสุทธิ','กำไรขั้นต้น','รายรับอื่น'],
+    [...groups.values()].map(group=>{
+      const sales=group.entries.filter(row=>row.kind==='ขายสินค้า'),taxable=group.entries.filter(row=>row.base!=null);
+      const total=(rows,key)=>money17(sum(rows.map(row=>Number(row[key])||0)));
+      return [...group.dimensions,total(sales,'base'),total(taxable.filter(row=>row.kind!=='ขายสินค้า'),'base'),
+        total(taxable,'base'),total(taxable,'vat'),total(taxable,'gross'),total(taxable,'cost'),
+        money17(total(taxable,'base')-total(taxable,'cost')),total(group.entries.filter(row=>row.kind==='รายรับอื่น'),'gross')];
+    }),[18,20,12,22,26,19,19,24,18,18,18]);
+  const credits=new Map(db.creditNotes.filter(docScope28).map(note=>[
+    note.returnId?'return:'+note.returnId:'void:'+note.sourceId,note]));
+  appendExcelSheet(book,t17('รายละเอียดภาษีขาย','Output VAT detail'),
+    ['วันที่บันทึกใน POS','ประเภท','เลขเอกสาร POS','เลขบิลเดิม','เลขใบลดหนี้','วันที่ใบลดหนี้',
+      'บริษัท','สาขา','ลูกค้า','เลขผู้เสียภาษี','สกุลเงิน','ฐานภาษี','VAT','ยอดรวม VAT','เหตุผลปรับยอด'],
+    entries.filter(row=>row.base!=null).map(row=>{
+      const sale=salesById.get(row.sourceSale||row.id);
+      const credit=row.kind==='คืนสินค้า'?credits.get('return:'+row.id):
+        row.kind==='กลับรายการบิลยกเลิก'?credits.get('void:'+row.id):null;
+      return [row.day,row.kind,row.id,row.sourceSale||row.id,credit?.id||'',credit?(credit.isoDate||isoDay18(credit)||credit.date||''):'',
+        row.company,row.branch,sale?.customer||'',String(sale?.buyer?.tax||''),row.currency,row.base,row.vat,row.gross,row.reason];
+    }),[18,26,30,30,30,18,18,18,30,22,12,18,16,18,44]);
+  appendExcelSheet(book,t17('ชำระเงินตามบิล','Bill payment allocation'),
+    ['เลขบิล','บริษัท','สาขา','ลูกค้า','วันครบกำหนด','ช่องทาง','สกุลเงิน',
+      'ยอดชำระที่บันทึก','ยอดค้างปัจจุบัน','อ้างอิงการชำระ','วันที่รับชำระที่บันทึก','สถานะบิล'],
+    selectedSales.flatMap(sale=>{
+      const settlement=sale.creditSettlement;
+      const outstanding=saleOutstanding(sale);
+      const parts=settlement?[{method:settlement.method||sale.payment,amount:settlement.amount,reference:settlement.ref,at:settlement.at}]:
+        (isUnpaidCreditSale(sale)||sale.voided?.refund==='notPaid')?[{method:'Credit',amount:0}]:sale.paymentParts?.length?sale.paymentParts:
+        [{method:sale.payment,amount:sale.amount,at:stamp18(sale)}];
+      return parts.map((part,index)=>[sale.id,sale.company||'',sale.branch||'',sale.customer||'',sale.due||'',
+        part.method||'',sale.currency||'THB',Number(part.amount)||0,index===0?outstanding:null,part.reference||'',
+        part.at?time18({timestamp:part.at}):'',sale.voided?'ยกเลิก':outstanding?'ค้างชำระ':'ชำระแล้ว']);
+    }),[30,18,18,30,18,20,12,22,22,28,27,18]);
 }
 function unitLineRevenue(line){
   return (Number(line.qty)||0)*(Number(line.price)||0)*(1-(Number(line.discountPct)||0)/100);
