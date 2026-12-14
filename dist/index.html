@@ -2804,13 +2804,35 @@ const quoteEditor30=quoteEditor;quoteEditor=function(){quoteEditor30();let el=do
 const newDocumentFilters=()=>({branch:'',company:'',seller:'',from:'',to:'',query:''});
 const documentFilters=newDocumentFilters();
 let billingFilters=newDocumentFilters(),billingSelection=new Set(),billingSaving=false;
+function documentSerialMatches(document,query){
+  const normalize=value=>String(value??'').toLowerCase().replace(/[\s-]/g,'');
+  const needle=normalize(query);
+  if(!needle)return false;
+  return (document.lines||[]).some(line=>{
+    const serials=line.soldSerials??line.serials??[];
+    return (Array.isArray(serials)?serials:String(serials).split(/[,\n]/))
+      .some(serial=>normalize(serial).includes(needle));
+  });
+}
+function supplierBillsBySerial(){
+  const query=documentFilters.query.trim();
+  if(!query||!allowed('purchase'))return '';
+  const filters={...documentFilters,query:''};
+  const results=goodsReceipts().map((receipt,index)=>({receipt,index})).filter(({receipt})=>
+    scope24(receipt)&&documentMatches(receipt,filters)&&documentSerialMatches(receipt,query));
+  if(!results.length)return '';
+  return box24(t17('บิลรับเข้าที่ตรงกับ SN / IMEI','Supplier bills matching SN / IMEI'),
+    table24([t17('เลขที่บิลผู้จำหน่าย','Supplier bill'),t17('ใบรับสินค้า','Goods receipt'),t17('บริษัท / สาขา','Company / branch'),''],
+      results.map(({receipt,index})=>[esc(receipt.billNumber||'—'),esc(receipt.id),esc(receipt.company+' / '+receipt.branch),
+        btn24(t17('ดูใบรับสินค้า','View goods receipt'),'showGoodsReceipt('+index+')')])));
+}
 function documentMatches(d,filters=documentFilters){
   const day=d.isoDate||isoDay18(d);
   const query=filters.query.trim().toLowerCase();
   const search=[d.id,d.sourceId,d.sale?.id,d.quote,d.customer,d.buyer?.phone,d.buyer?.tax,d.seller,d.company,d.branch,
     d.ref,d.reason,d.voided?.ref,d.voided?.reason,d.delivery?.tracking,
     ...(d.lines||[]).flatMap(l=>[l.sku,l.name]),...(d.invoices||[]).map(x=>x.id)].filter(Boolean).join(' ').toLowerCase();
-  return (!query||search.includes(query))&&(!filters.branch||(d.billingBranches||[d.branch]).includes(filters.branch))&&
+  return (!query||search.includes(query)||documentSerialMatches(d,query))&&(!filters.branch||(d.billingBranches||[d.branch]).includes(filters.branch))&&
     (!filters.company||d.company===filters.company)&&(!filters.seller||d.seller===filters.seller)&&
     (!filters.from||day&&day>=filters.from)&&(!filters.to||day&&day<=filters.to);
 }
@@ -2826,7 +2848,7 @@ function documentFilterBar(kind,rows){
     field('บริษัท','company',rows.map(d=>d.company))+field('ผู้ขาย / ผู้จัดทำ','seller',rows.map(d=>d.seller))+
     dateField('จากวันที่','from')+dateField('ถึงวันที่','to')+
     '<label>ค้นหาข้อความ<input type="search" aria-label="ค้นหาข้อความ" value="'+esc(filters.query)+
-    '" placeholder="เลขเอกสาร ลูกค้า หรือ SKU" oninput="'+handler+'(\'query\',this.value)"></label></div>';
+    '" placeholder="เลขเอกสาร ลูกค้า SKU หรือ SN / IMEI" oninput="'+handler+'(\'query\',this.value)"></label></div>';
 }
 function changeDocumentFilter(key,value){
   const selection=key==='query'?document.activeElement?.selectionStart:null;
@@ -3679,8 +3701,9 @@ function showCreditNote(index){
 const docsBeforeEvidence=docs;
 docs=function(){
   const credits=creditNoteEntries();
-  const available=[...db.sales,...db.quotes,...db.invoices].filter(docScope28).concat(db.billing30.filter(billingScope),db.creditNotes.filter(docScope28),credits);
-  const filters=documentFilterBar('documents',available);
+  const available=[...db.sales,...db.quotes,...db.invoices].filter(docScope28).concat(db.billing30.filter(billingScope),db.creditNotes.filter(docScope28),credits,
+    allowed('purchase')?goodsReceipts().filter(scope24):[]);
+  const filters=documentFilterBar('documents',available)+supplierBillsBySerial();
   const base=docsBeforeEvidence(),body=base.indexOf('<div class="panel scroll"');
   if(docTab16==='creditNote')return base.slice(0,body)+filters+creditNoteList(credits);
   const reminders=['sale','quote','invoice'].includes(docTab16)?paymentRemindersPanel():'';
