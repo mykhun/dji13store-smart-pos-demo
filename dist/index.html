@@ -18,6 +18,8 @@
 .paper-form .paper-meta .doc-pair{font-size:inherit}
 .paper-form .paper-items{font-size:inherit;white-space:normal}
 .paper-form .paper-items th,.paper-form .paper-items td{padding:1.3mm 1mm}
+.paper-item-serials{margin-top:1mm;font-size:9pt;color:#33445c;overflow-wrap:anywhere}
+.paper-item-serials b{white-space:nowrap;margin-inline-end:.8mm}
 .paper-form .paper-items th{border-top:1px solid #222;border-bottom:1px solid #222;background:#fff}
 .paper-form .paper-items td{vertical-align:top;border-bottom:0}
 .paper-form .paper-settlement{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:3mm;border-top:1px solid #222;padding-top:2mm;margin-top:4mm;break-inside:avoid}
@@ -1795,7 +1797,7 @@ function paperSignatures(labels,names){
 function salesPaper(d,type,copy=false,renderOnly=false){
   const delivery=type==='delivery',unpaid=isUnpaidCreditSale(d),invoice=type==='invoice'||type==='sale'&&unpaid,receipt=type==='receipt';
   if(receipt&&unpaid)return toast(t17('รับชำระก่อนออกใบเสร็จ','Record payment before issuing a receipt'));
-  const hideReferences=!copy&&!delivery&&!invoice;
+  const showReferences=delivery||invoice;
   const version=copy?'สำเนา':'ต้นฉบับ';
   const englishVersion=copy?'Copy of ':'Original ';
   const title=delivery?t17('ใบเบิก / ใบส่งของ','Goods issue / Delivery note'):invoice?
@@ -1807,20 +1809,22 @@ function salesPaper(d,type,copy=false,renderOnly=false){
   const orderRef=[d.po||d.poNumber,d.invoiceRef,d.quote].filter(Boolean).join(' · ')||'—';
   const main=paperDocumentHeader(meta,title,[
     ['การจัดส่ง',d.delivery?.carrier||d.mode||'—'],['ที่อยู่จัดส่ง',d.delivery?.address||d.buyer?.address||'—']
-  ],[...(!hideReferences?[['เลขอ้างอิง / PO',delivery?source:orderRef]]:[]),['สาขา',d.branch||'—'],
+  ],[...(showReferences?[['เลขอ้างอิง / PO',delivery?source:orderRef]]:[]),['สาขา',d.branch||'—'],
     ['พนักงานขาย / ผู้จัดทำ',d.seller||'—'],...(!invoice&&!delivery?[[t17('ช่องทางชำระ','Payment method'),d.payment||'—']]:[]),
-    ...(!hideReferences?[['Tracking',d.delivery?.tracking||'—']]:[]),...documentTermsPairs(d),
+    ...(showReferences?[['Tracking',d.delivery?.tracking||'—']]:[]),...documentTermsPairs(d),
     ...(d.zeroIssue?[[t17('เหตุผล / งานที่เบิก','Issue reason'),d.zeroIssue.reason],
-      [t17('ผู้รับสินค้า','Recipient'),d.zeroIssue.recipient],...(!hideReferences?[[t17('เลขอ้างอิงการเบิก','Issue reference'),d.zeroIssue.reference]]:[])]:[]),
+      [t17('ผู้รับสินค้า','Recipient'),d.zeroIssue.recipient],...(showReferences?[[t17('เลขอ้างอิงการเบิก','Issue reference'),d.zeroIssue.reference]]:[])]:[]),
     ...(d.creditSettlement&&!delivery?[[t17('รับชำระเมื่อ','Payment received at'),time18({timestamp:d.creditSettlement.at})],
-      ...(!hideReferences?[[t17('เลขอ้างอิงการชำระ','Payment reference'),d.creditSettlement.ref||'—']]:[])]:[])]);
+      ...(showReferences?[[t17('เลขอ้างอิงการชำระ','Payment reference'),d.creditSettlement.ref||'—']]:[])]:[])]);
   const money=n=>docMoney21(n,d);
   const items=paperTable(['ลำดับ','ชื่อสินค้า / SKU','จำนวน','หน่วย','ราคา/หน่วย','ส่วนลด','ราคาสุทธิ/หน่วย','จำนวนเงิน'],
     lines.map((l,i)=>{
       const qty=Number(l.qty)||1,price=Number(l.price)||0,net=l.netAmount??price*qty;
       const serials=l.soldSerials||[];
-      return [i+1,esc(l.name||l.sku||'—')+'<br><small>'+esc(l.sku||'')+
-        (serials.length?' · '+esc(serials.join(', ')):'')+'</small>',qty,esc(l.unit||(l.service?'รายการ':'ชิ้น')),
+      const serialDetails=serials.length?'<div class="paper-item-serials"><b>SN / IMEI</b> '+
+        serials.map(serial=>'<span>'+esc(serial)+'</span>').join(', ')+'</div>':'';
+      return [i+1,esc(l.name||l.sku||'—')+(l.sku?'<br><small>'+esc(l.sku)+'</small>':'')+
+        serialDetails,qty,esc(l.unit||(l.service?'รายการ':'ชิ้น')),
         money(delivery?0:price),delivery?'0%':esc(l.discountPct||0)+'%',money(delivery?0:net/qty),money(delivery?0:net)];
     }));
   const gross=delivery?0:Number(d.amount)||0,sub=sum(lines.map(l=>(Number(l.price)||0)*(Number(l.qty)||1)));
