@@ -509,8 +509,6 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 }
 @media screen and (max-width:680px){.shift-count-layout{grid-template-columns:minmax(0,1fr)}}
 @media screen{
-  .inventory-tabs26>.row{flex-wrap:nowrap;align-items:stretch;overflow-x:auto;padding:3px 2px 6px}
-  .inventory-tabs26>.row button{flex:0 0 auto;min-height:44px;white-space:nowrap}
   .shift-setting{display:flex;align-items:center;gap:8px;min-height:44px}
   .shift-setting input{width:19px;height:19px;accent-color:#087c70}
 }
@@ -531,8 +529,20 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   #shiftDenominationPanel td:nth-child(3){font-variant-numeric:tabular-nums;white-space:nowrap}
 }
 @media screen{
-  #app .warehouse-sections{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;margin:0 0 16px;padding:10px}
-  #app .warehouse-sections button{flex:0 0 auto;min-height:42px;white-space:nowrap;font-weight:650;text-align:center}
+  #app :is(.inventory-tabs26>.row,.warehouse-sections){
+    --stock-tab-width:clamp(9rem,12vw,12rem);
+    display:flex;flex-wrap:nowrap;align-items:stretch;gap:8px;overflow-x:auto;
+    scroll-padding-inline:10px;
+  }
+  #app .inventory-tabs26>.row{padding:3px 3px 7px}
+  #app .warehouse-sections{margin:0 0 16px;padding:10px}
+  #app :is(.inventory-tabs26>.row,.warehouse-sections)>button{
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    flex:0 0 var(--stock-tab-width);width:var(--stock-tab-width);min-height:58px;
+    margin:0;padding:8px 10px;text-align:center;white-space:normal;line-height:1.25;font-weight:650;
+    border-radius:12px;overflow-wrap:anywhere;
+  }
+  #app .inventory-tabs26>.row>button .badge{flex-shrink:0;margin:0!important}
 }
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><div class="row"><div id="textSizeControls" role="group"><button id="textSmaller" type="button" onclick="setTextSize(uiTextSize-1)">A−</button><button id="textBigger" type="button" onclick="setTextSize(uiTextSize+1)">A+</button></div><div class="row" id="userBar"></div></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
 const A='13Store',B='DroneInno', companies=[A,B], supplier={[A]:'Azure',[B]:'BigCam'}, fmt=n=>{let c='THB';try{c=JSON.parse(localStorage.getItem('dji13-demo-smartpos-system-v1')||'{}').currency||'THB'}catch{}return (c==='THB'?'฿':c+' ')+Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}, esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), date=()=>new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}), badge=c=>'<span class="badge '+(c===B?'green':'')+'">'+c+'</span>';
