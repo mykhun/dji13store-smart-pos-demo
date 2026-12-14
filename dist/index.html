@@ -565,9 +565,14 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
     .reservation-filters label{flex:1 1 8rem}
   }
 }
-/* Decorative header cat. It settles beside the demo badge after one pass. */
-.header-cat-track{position:relative;display:inline-block;flex:0 0 48px;width:48px;height:23px;color:#727985;pointer-events:none}
-.header-cat{position:absolute;top:4px;left:23px;width:23px;height:17px}
+/* The button stays still so the moving character is easy to tap. */
+.header-mascot{position:relative;flex:1 1 60px;min-width:46px;margin-inline:8px;z-index:8}
+.header-mascot>summary{list-style:none;position:relative;display:block;min-height:44px;border-radius:12px;cursor:pointer}
+.header-mascot>summary::-webkit-details-marker{display:none}
+.header-mascot>summary:hover,.header-mascot[open]>summary{background:#edf2fa}
+.header-mascot>summary:focus-visible{outline:2px solid #5274a4;outline-offset:2px}
+.header-mascot-travel{position:absolute;inset:0 34px 0 8px;pointer-events:none}
+.header-cat{position:absolute;top:13px;left:0;width:25px;height:18px;color:#656c83}
 .header-cat-body{position:absolute;left:5px;top:7px;width:13px;height:7px;border-radius:55% 49% 32% 36%;background:currentColor}
 .header-cat-head{position:absolute;left:15px;top:4px;width:8px;height:8px;border-radius:43% 51% 52% 42%;background:currentColor}
 .header-cat-head::before,.header-cat-head::after{content:"";position:absolute;top:-3px;width:3px;height:5px;background:currentColor;clip-path:polygon(0 0,100% 64%,100% 100%,0 100%)}
@@ -577,32 +582,44 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 .header-cat-paws::before,.header-cat-paws::after{content:"";position:absolute;top:11px;width:3px;height:6px;border-radius:2px;background:currentColor;transform-origin:center 1px}
 .header-cat-paws::before{left:7px}
 .header-cat-paws::after{left:15px}
+[data-character="dog"] .header-cat{color:#a77656}
+[data-character="dog"] .header-cat-head::before{top:0;left:0;width:4px;height:7px;border-radius:2px;clip-path:none;background:#7e543e;z-index:1}
+[data-character="dog"] .header-cat-head::after{top:4px;right:-2px;width:6px;height:4px;border-radius:3px;clip-path:none;transform:none}
+[data-character="dog"] .header-cat-tail{top:2px;left:2px;width:6px}
+[data-character="slime"] .header-cat-body{left:2px;top:4px;width:22px;height:13px;border-radius:65% 65% 42% 42%;background:#80c8b2;box-shadow:inset 0 -2px #63ad97}
+[data-character="slime"] .header-cat-body::after{content:"";position:absolute;top:6px;left:7px;width:2px;height:2px;border-radius:50%;background:#234c45;box-shadow:6px 0 #234c45}
+[data-character="slime"] :is(.header-cat-head,.header-cat-tail,.header-cat-paws){display:none}
+.header-mascot-options{position:absolute;z-index:2;inset-block-start:calc(100% + 4px);inset-inline-start:0;width:max-content;min-width:138px;display:grid;gap:3px;padding:6px;background:#fff;border:1px solid #dce5ef;border-radius:12px;box-shadow:0 8px 24px #24365124}
+.header-mascot-options button{width:100%;min-height:38px;padding:5px 9px;text-align:start;background:transparent;color:#33445d;border:0;border-radius:7px;box-shadow:none}
+.header-mascot-options button:hover,.header-mascot-options button[aria-pressed="true"]{background:#eaf0fb}
 @media(prefers-reduced-motion:no-preference){
-  .header-cat{animation:header-cat-cross 3s ease-out both}
-  .header-cat-tail{animation:header-cat-tail .375s ease-in-out 8}
-  .header-cat-paws::before{animation:header-cat-step .375s ease-in-out 8}
-  .header-cat-paws::after{animation:header-cat-step .375s ease-in-out reverse 8}
+  .header-mascot-travel{animation:mascot-travel 10s linear infinite alternate}
+  .header-cat{animation:mascot-facing 20s steps(1,end) infinite}
+  .header-cat-paws::before,.header-cat-paws::after{animation:mascot-step .36s ease-in-out infinite alternate}
+  .header-cat-paws::after{animation-direction:alternate-reverse}
+  [data-character="slime"] .header-cat-body{animation:mascot-bounce .55s ease-in-out infinite alternate}
+  .header-mascot:is(:hover,:has(summary:focus-visible),[open],[data-paused="true"]) :is(.header-mascot-travel,.header-cat,.header-cat-body),
+  .header-mascot:is(:hover,:has(summary:focus-visible),[open],[data-paused="true"]) .header-cat-paws::before,
+  .header-mascot:is(:hover,:has(summary:focus-visible),[open],[data-paused="true"]) .header-cat-paws::after{animation-play-state:paused}
 }
-@keyframes header-cat-cross{
-  0%{transform:translate(-23px,0)}
-  10%{transform:translate(-21px,-2px)}
-  20%{transform:translate(-18px,0)}
-  30%{transform:translate(-15px,-2px)}
-  40%{transform:translate(-11px,0)}
-  50%{transform:translate(-8px,-2px)}
-  60%{transform:translate(-5px,0)}
-  70%{transform:translate(-2px,-2px)}
-  80%,100%{transform:translate(0,0)}
+@keyframes mascot-travel{to{transform:translateX(100%)}}
+@keyframes mascot-facing{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
+@keyframes mascot-step{from{transform:rotate(-32deg)}to{transform:rotate(32deg)}}
+@keyframes mascot-bounce{to{transform:translateY(-4px) scale(.91,1.06)}}
+@media(max-width:720px){
+  .header-mascot{order:3;flex-basis:100%;margin-inline:0}
+  .header-mascot>summary{min-height:32px}
+  .header-cat{top:6px}
 }
-@keyframes header-cat-tail{50%{transform:rotate(18deg)}}
-@keyframes header-cat-step{25%{transform:rotate(-34deg)}75%{transform:rotate(32deg)}}
-@media(max-width:450px){
-  .header-cat-track{flex-basis:24px;width:24px}
-  .header-cat{left:0;animation:none}
-  .header-cat-tail,.header-cat-paws::before,.header-cat-paws::after{animation:none}
-}
-@media print{.header-cat-track{display:none}}
-</style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span><span class="header-cat-track" aria-hidden="true"><span class="header-cat"><span class="header-cat-tail"></span><span class="header-cat-body"></span><span class="header-cat-head"></span><span class="header-cat-paws"></span></span></span></div><div class="row"><div id="textSizeControls" role="group"><button id="textSmaller" type="button" onclick="setTextSize(uiTextSize-1)">A−</button><button id="textBigger" type="button" onclick="setTextSize(uiTextSize+1)">A+</button></div><div class="row" id="userBar"></div></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
+@media print{.header-mascot{display:none}}
+</style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><details class="header-mascot" id="headerMascot" data-character="cat">
+  <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"><span class="header-cat-tail"></span><span class="header-cat-body"></span><span class="header-cat-head"></span><span class="header-cat-paws"></span></span></span></summary>
+  <div class="header-mascot-options">
+    <button type="button" data-character-choice="cat" aria-pressed="true">แมว / Cat</button>
+    <button type="button" data-character-choice="slime" aria-pressed="false">Slime</button>
+    <button type="button" data-character-choice="dog" aria-pressed="false">หมา / Dog</button>
+    <button type="button" data-mascot-pause aria-pressed="false">หยุดวิ่ง / Pause animation</button>
+  </div></details><div class="row"><div id="textSizeControls" role="group"><button id="textSmaller" type="button" onclick="setTextSize(uiTextSize-1)">A−</button><button id="textBigger" type="button" onclick="setTextSize(uiTextSize+1)">A+</button></div><div class="row" id="userBar"></div></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
 const A='13Store',B='DroneInno', companies=[A,B], supplier={[A]:'Azure',[B]:'BigCam'}, fmt=n=>{let c='THB';try{c=JSON.parse(localStorage.getItem('dji13-demo-smartpos-system-v1')||'{}').currency||'THB'}catch{}return (c==='THB'?'฿':c+' ')+Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}, esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), date=()=>new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}), badge=c=>'<span class="badge '+(c===B?'green':'')+'">'+c+'</span>';
 const seed=[['D001','DJI Mini 4 Pro','Drone',25900,21800,5,4],['D002','DJI Air 3S','Drone',37900,32500,3,2],['D003','DJI Avata 2','Drone',19900,16500,0,5],['C001','Osmo Pocket 3','Camera',17900,14500,7,3],['C002','Osmo Action 5 Pro','Camera',12900,10000,5,6],['M001','DJI Mic 2','Audio',11900,9100,4,8],['M002','DJI Mic Mini','Audio',5490,4100,0,9],['X001','DJI ND Filter Set','Accessory',1890,1200,12,5],['X002','Intelligent Flight Battery','Accessory',3490,2600,10,7]];
 function fresh(){return {stock:seed.flatMap(([sku,name,cat,price,cost,a,b])=>companies.map((company,i)=>({id:sku+'-'+i,sku,name,cat,price,cost,company,qty:i?b:a}))),sales:[],purchases:[],transfers:[],quotes:[]}}
@@ -6089,5 +6106,38 @@ if(!db.posServiceSkuInitialized){
   db.posServiceSkuInitialized=true;
 }
 try { save(); } catch {}
+const headerMascot=document.getElementById('headerMascot');
+const mascotChoices=[...headerMascot.querySelectorAll('[data-character-choice]')];
+const mascotSummary=headerMascot.querySelector('summary');
+const mascotPause=headerMascot.querySelector('[data-mascot-pause]');
+const mascotCharacter=localStorage.getItem('dji13-header-character');
+function selectMascot(character){
+  headerMascot.dataset.character=character;
+  mascotChoices.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.characterChoice===character)));
+}
+selectMascot(mascotChoices.some(button=>button.dataset.characterChoice===mascotCharacter)?mascotCharacter:'cat');
+headerMascot.dataset.paused=String(localStorage.getItem('dji13-header-mascot-paused')==='true');
+mascotPause.setAttribute('aria-pressed',headerMascot.dataset.paused);
+for(const button of mascotChoices)button.addEventListener('click',()=>{
+  selectMascot(button.dataset.characterChoice);
+  localStorage.setItem('dji13-header-character',headerMascot.dataset.character);
+  headerMascot.open=false;
+  mascotSummary.focus({preventScroll:true});
+});
+mascotPause.addEventListener('click',()=>{
+  headerMascot.dataset.paused=String(headerMascot.dataset.paused!=='true');
+  mascotPause.setAttribute('aria-pressed',headerMascot.dataset.paused);
+  localStorage.setItem('dji13-header-mascot-paused',headerMascot.dataset.paused);
+});
+document.addEventListener('pointerdown',event=>{
+  if(!headerMascot.contains(event.target))headerMascot.open=false;
+});
+headerMascot.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&headerMascot.open){
+    event.preventDefault();
+    headerMascot.open=false;
+    mascotSummary.focus({preventScroll:true});
+  }
+});
 render();
 </script></body></html>
