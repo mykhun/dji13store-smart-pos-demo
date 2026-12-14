@@ -11,6 +11,7 @@
 .paper-form .paper-company.has-letterhead{grid-template-columns:minmax(0,52mm) minmax(0,1fr)}
 .paper-form .paper-company .letterhead-company-details{grid-column:1/-1}
 .paper-form .paper-logo{display:block;object-fit:contain;max-height:24mm}
+.paper-company [data-company-identity],.doc-company[data-company-identity]{overflow-wrap:anywhere;white-space:pre-line}
 .paper-form .paper-company strong{display:block;font-size:15pt;line-height:1.35}
 .paper-form .paper-title{text-align:center;margin:3mm 0 1mm;font-size:14pt}
 .paper-form .paper-demo{text-align:center;font-size:9pt;color:#535e72;margin:0 0 2mm}
@@ -793,7 +794,7 @@ function readEvidence(input){
   reader.readAsDataURL(file);
 }
 const commit14=commitSale;commitSale=function(){if(evidenceBusy||!evidence)return toast('กรุณาแนบหลักฐานการชำระเงินก่อน');try{localStorage.setItem('dji13-demo-smartpos-capacity-test',evidence.data.repeat(companies.length));localStorage.removeItem('dji13-demo-smartpos-capacity-test')}catch(e){return toast('พื้นที่จัดเก็บไม่เพียงพอ กรุณาใช้ไฟล์ขนาดเล็กลง')}let before=db.sales.length,detail={buyer:{...buyer},mode:saleMode,delivery:{...delivery},evidence:{...evidence}};commit14();if(db.sales.length>before){db.sales.slice(before).forEach(d=>Object.assign(d,detail));buyer={};delivery={};saleMode='หน้าร้าน';evidence=null;save();render()}};
-const doc14=showDoc;showDoc=function(d,type){doc14(d,type);let el=document.createElement('div'),s=sellers[d.company];el.innerHTML=(s?'<div class="line"><h3>ผู้ขาย / Seller</h3><b>'+esc(s.name)+'</b><p>'+esc(s.address)+'<br>เลขผู้เสียภาษี '+esc(s.tax)+' · โทร '+esc(s.phone)+'</p></div>':'')+'<div class="line"><h3>ข้อมูลผู้ซื้อ / Buyer</h3>'+Object.entries(customerLabels).map(([k,l])=>'<div>'+l+': '+esc(d.buyer?.[k]||'-')+'</div>').join('')+'</div>'+(type==='sale'?'<div class="line">การขาย: '+esc(d.mode||'ไม่ระบุ')+' · '+esc(d.payment||'')+'<br>ขนส่ง: '+esc(d.delivery?.carrier||'-')+' · Tracking: '+esc(d.delivery?.tracking||'-')+'<br>หลักฐาน: '+(d.evidence?'<a download="'+esc(d.evidence.name)+'" href="'+esc(d.evidence.data)+'">'+esc(d.evidence.name)+'</a>':'ไม่ได้แนบ (ข้อมูลเดิม)')+'</div>':'');modal.insertBefore(el,modal.children[2]||modal.lastElementChild)};
+const doc14=showDoc;showDoc=function(d,type){doc14(d,type);let el=document.createElement('div'),s=documentSeller(d.company);el.innerHTML=(s?'<div class="line"><h3>ผู้ขาย / Seller</h3><b>'+esc(s.name)+'</b><p>'+esc(s.address)+'<br>เลขผู้เสียภาษี '+esc(s.tax)+' · โทร '+esc(s.phone)+'</p></div>':'')+'<div class="line"><h3>ข้อมูลผู้ซื้อ / Buyer</h3>'+Object.entries(customerLabels).map(([k,l])=>'<div>'+l+': '+esc(d.buyer?.[k]||'-')+'</div>').join('')+'</div>'+(type==='sale'?'<div class="line">การขาย: '+esc(d.mode||'ไม่ระบุ')+' · '+esc(d.payment||'')+'<br>ขนส่ง: '+esc(d.delivery?.carrier||'-')+' · Tracking: '+esc(d.delivery?.tracking||'-')+'<br>หลักฐาน: '+(d.evidence?'<a download="'+esc(d.evidence.name)+'" href="'+esc(d.evidence.data)+'">'+esc(d.evidence.name)+'</a>':'ไม่ได้แนบ (ข้อมูลเดิม)')+'</div>':'');modal.insertBefore(el,modal.children[2]||modal.lastElementChild)};
 const saveQuote14=saveFlexibleQuote;saveFlexibleQuote=function(){let before=db.quotes.length;saveQuote14();if(db.quotes.length>before){let q=db.quotes.at(-1);q.buyer={...quoteBuyer19};q.paid=false;q.fulfilled={};save();showDoc(q,'quote')}};
 const docs14=docs;docs=function(){return docs14()+'<div class="panel" style="margin-top:18px"><h3>Shipment / ติดตามจัดส่ง</h3>'+db.sales.filter(d=>!d.voided&&d.mode==='จัดส่ง').map(d=>'<div class="line row between"><span>'+esc(d.id)+' · '+esc(d.customer)+' · '+esc(d.delivery?.tracking||'รอ tracking')+'</span><button class="secondary" onclick="editTracking('+db.sales.indexOf(d)+')">อัปเดต Tracking</button></div>').join('')+'</div>'};
 function editTracking(i){let d=db.sales[i];openModal('<h2>Tracking / '+esc(d.id)+'</h2><label>ขนส่ง<input id="shipCarrier" value="'+esc(d.delivery?.carrier||'')+'"></label><label>เลข Tracking<input id="shipTrack" value="'+esc(d.delivery?.tracking||'')+'"></label><button class="primary" onclick="saveTracking('+i+')">บันทึก</button>')}
@@ -1281,7 +1282,49 @@ const thToEn16={
   "ต้องระบุหมายเลขครบตามจำนวน ไม่ซ้ำ และไม่เคยรับเข้าหรือขายแล้ว": "Enter one unique, unused serial number per unit.",
   "IMEI ต้องเป็นตัวเลข 15 หลัก": "IMEIs must be 15 digits.",
 };
+Object.assign(thToEn16, {
+  "ชื่อสินค้า": "Product name",
+  "ขายสินค้า": "Product sales",
+  "รายรับอื่น": "Other income",
+  "เลขที่": "Number",
+  "เวลา": "Time",
+  "ประเด็น": "Issue",
+  "จากเดือนภาษี": "From tax month",
+  "ถึงเดือนภาษี": "To tax month",
+  "เดือนภาษี": "Tax month",
+  "ฐานภาษีขาย": "Sales taxable amount",
+  "ภาษีขาย": "Output VAT",
+  "ฐานภาษีซื้อ": "Purchase taxable amount",
+  "ภาษีซื้อ": "Input VAT",
+  "VAT สุทธิ": "Net VAT",
+  "วันที่เอกสาร": "Document date",
+  "อ้างอิง": "Reference",
+  "ลูกค้า / ผู้จำหน่าย": "Customer / supplier",
+  "สกุลเงินรายงาน": "Reporting currency",
+  "ฐานภาษี": "Taxable amount",
+  "สกุลเงินเอกสาร": "Document currency",
+  "อัตราแปลง": "Exchange rate",
+  "รอตรวจสอบ": "Needs review",
+  "วิธีอ่านรายงาน": "Report guide",
+  "คำอธิบาย": "Description",
+  "ค่าบริการ": "Service fee",
+  "ค่าบริการซ่อม": "Repair service",
+  "ค่าบริการขึ้นทะเบียน": "Registration service",
+  "ไม่พบข้อมูล VAT ตามเงื่อนไข": "No VAT data matches the selected filters.",
+  "ไม่พบยอด VAT ในช่วงเดือนที่เลือก": "No VAT data for the selected months.",
+  "เดือนเริ่มต้นต้องไม่เกินเดือนสิ้นสุด": "The start month must be on or before the end month.",
+  "ข้อมูลฐานภาษีหรือ VAT ไม่ครบ": "Taxable amount or VAT is missing.",
+  "คืนสินค้าและยังไม่มีใบลดหนี้ในระบบ": "Return recorded. Credit note pending.",
+  "ยกเลิกบิลและยังไม่มีใบลดหนี้ในระบบ": "Sale voided. Credit note pending.",
+  "ข้อมูลเดือนยื่นภาษี ฐานภาษี หรือ VAT ซื้อไม่ครบ": "Tax month, taxable amount or input VAT is missing.",
+  "ภาษีขายจัดตามวันที่เอกสารขายและใบลดหนี้ ภาษีซื้อจัดตามเดือนยื่นภาษีบนใบรับสินค้า": "Output VAT follows the dates on sales documents and credit notes. Input VAT follows the tax month on each goods receipt.",
+  "ยอด VAT สุทธิ = ภาษีขาย − ภาษีซื้อ แยกตามสกุลเงิน ใบรับสินค้าเงินต่างประเทศใช้เรตที่บันทึกไว้เมื่อสกุลเงินฐานเป็น THB": "Net VAT equals output VAT minus input VAT, grouped by currency. Foreign-currency receipts use the recorded rate when the base currency is THB.",
+  "ใช้ตัวกรองบริษัท สาขา และเดือนภาษีด้านบน ยอดที่ข้อมูลภาษีไม่ครบหรือยังไม่มีใบลดหนี้แสดงในรายการรอตรวจสอบ": "Use the company, branch and tax month filters above. Check incomplete tax records and pending credit notes in Needs review.",
+  "ใน Excel มีสรุปตามบริษัทและสกุลเงิน รายการภาษีขายพร้อมเลขใบลดหนี้ และข้อมูลการชำระแยกตามบิล วันที่รายการปรับยอดใน POS กับวันที่ออกใบลดหนี้อาจต่างกัน ให้ใช้วันที่ในเอกสารภาษีของจริงเมื่อลงบัญชี": "Excel includes totals by company and currency, output VAT with credit note numbers, and payments by bill. POS adjustments and credit notes can have different dates. Use the date on the actual tax document when posting to your accounts."
+});
 const englishPatterns16=[
+  [/^(\d+) สิทธิ์$/, count=>count+(count==='1'?' permission':' permissions')],
+  [/^มีรายการรอตรวจสอบ (\d+) รายการ ดูรายละเอียดใน Excel$/, count=>count+(count==='1'?' item needs':' items need')+' review. See details in Excel.'],
   [/^โทร (.+) · เลขประจำตัวผู้เสียภาษี (.+)$/, (phone,tax)=>'Phone '+phone+' · Tax ID '+tax],
   [/^ประวัติ \((\d+)\)$/, count=>'History ('+count+')'],
   [/^รอแนบหลักฐานการชำระเงิน · (\d+) บิล$/, count=>'Awaiting payment evidence · '+count+(count==='1'?' sale':' sales')],
@@ -1324,7 +1367,7 @@ function translate16(root){
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   let node;
   while(node=walker.nextNode()){
-    if(node.parentElement?.closest('script, style, textarea'))continue;
+    if(node.parentElement?.closest('script, style, textarea, [data-company-identity]'))continue;
     const previous=translatedNodes16.get(node);
     const source=previous?.rendered===node.nodeValue?previous.source:node.nodeValue;
     const rendered=translateText16(source);
@@ -1590,7 +1633,7 @@ commitSale=function(){if(!validBuyer19(customer,buyer)||!validateSaleTerms())ret
   receipts.filter(mayAttachPaymentEvidence).map(d=>btn24('แนบหลักฐานย้อนหลัง · '+d.company,'openPaymentEvidence('+db.sales.indexOf(d)+')')).join(''):'')+'<div class="checkout-finish'+(receipts.length>1?' checkout-finish-multiple':'')+'"><div class="checkout-finish-documents">'+
   receipts.map(sale=>checkoutDocumentButtons(sale,'',true)).join('')+'</div><button type="button" class="checkout-new-sale" onclick="closeModal();focusScan17()">'+
   '<span class="checkout-new-sale-icon" aria-hidden="true">+</span>'+t17('เริ่มรายการใหม่','New order')+'</button></div>')}
-const showDoc17=showDoc;showDoc=function(d,type,copy=false){if(type!=='sale'||d.vatBase===undefined)return showDoc17(d,type,copy);let s=sellers[d.company];openModal('<h2>'+t17('ใบเสร็จ / ใบกำกับภาษี','Receipt / Tax invoice')+' — '+(copy?t17('สำเนา','Copy'):t17('ต้นฉบับ','Original'))+'</h2><div class="notice">'+t17('เอกสารจำลอง ไม่ใช่ใบกำกับภาษีจริง','Demo — not a valid tax invoice')+'</div><p><b>'+esc(s.name)+'</b><br>'+esc(s.address)+'<br>Tax ID: '+esc(s.tax)+' · '+esc(s.phone)+'</p><p>'+esc(d.id)+' · '+esc(d.date)+'<br>'+t17('ลูกค้า','Customer')+': '+esc(d.customer)+'<br>'+Object.entries(customerLabels).map(([k,label])=>esc(label)+': '+esc(d.buyer?.[k]||'-')).join('<br>')+'</p><p>'+esc(d.branch+' · '+d.seller+' · '+d.payment)+'</p><div class="scroll"><table><thead><tr><th>SKU / SN</th><th>'+t17('ราคา','Price')+'</th><th>'+t17('ส่วนลด','Discount')+'</th><th>'+t17('สุทธิ','Net')+'</th></tr></thead><tbody>'+d.lines.map(l=>'<tr><td>'+esc(l.name)+'<br>'+esc(l.sku+' · '+l.soldSerials.join(', '))+'<br>'+esc(l.note||'')+'</td><td>'+fmt(l.price)+'</td><td>'+l.discountPct+'%</td><td>'+fmt(l.netAmount)+'</td></tr>').join('')+'</tbody></table></div>'+summary17([{company:d.company,base:d.vatBase,vat:d.vat,gross:d.amount}])+'<p>Tracking: '+esc(d.delivery?.tracking||'-')+'</p><p>'+t17('หลักฐาน','Evidence')+': '+(d.evidence?'<a download="'+esc(d.evidence.name)+'" href="'+esc(d.evidence.data)+'">'+esc(d.evidence.name)+'</a>':'-')+'</p><div class="row"><button class="primary" onclick="window.print()">'+t17('พิมพ์','Print')+'</button><button class="secondary" onclick="closeModal()">'+t17('ปิด','Close')+'</button></div>')}
+const showDoc17=showDoc;showDoc=function(d,type,copy=false){if(type!=='sale'||d.vatBase===undefined)return showDoc17(d,type,copy);let s=documentSeller(d.company);openModal('<h2>'+t17('ใบเสร็จ / ใบกำกับภาษี','Receipt / Tax invoice')+' — '+(copy?t17('สำเนา','Copy'):t17('ต้นฉบับ','Original'))+'</h2><div class="notice">'+t17('เอกสารจำลอง ไม่ใช่ใบกำกับภาษีจริง','Demo — not a valid tax invoice')+'</div><p><b>'+esc(s.name)+'</b><br>'+esc(s.address)+'<br>Tax ID: '+esc(s.tax)+' · '+esc(s.phone)+'</p><p>'+esc(d.id)+' · '+esc(d.date)+'<br>'+t17('ลูกค้า','Customer')+': '+esc(d.customer)+'<br>'+Object.entries(customerLabels).map(([k,label])=>esc(label)+': '+esc(d.buyer?.[k]||'-')).join('<br>')+'</p><p>'+esc(d.branch+' · '+d.seller+' · '+d.payment)+'</p><div class="scroll"><table><thead><tr><th>SKU / SN</th><th>'+t17('ราคา','Price')+'</th><th>'+t17('ส่วนลด','Discount')+'</th><th>'+t17('สุทธิ','Net')+'</th></tr></thead><tbody>'+d.lines.map(l=>'<tr><td>'+esc(l.name)+'<br>'+esc(l.sku+' · '+l.soldSerials.join(', '))+'<br>'+esc(l.note||'')+'</td><td>'+fmt(l.price)+'</td><td>'+l.discountPct+'%</td><td>'+fmt(l.netAmount)+'</td></tr>').join('')+'</tbody></table></div>'+summary17([{company:d.company,base:d.vatBase,vat:d.vat,gross:d.amount}])+'<p>Tracking: '+esc(d.delivery?.tracking||'-')+'</p><p>'+t17('หลักฐาน','Evidence')+': '+(d.evidence?'<a download="'+esc(d.evidence.name)+'" href="'+esc(d.evidence.data)+'">'+esc(d.evidence.name)+'</a>':'-')+'</p><div class="row"><button class="primary" onclick="window.print()">'+t17('พิมพ์','Print')+'</button><button class="secondary" onclick="closeModal()">'+t17('ปิด','Close')+'</button></div>')}
 const oldQuote17=quote;quote=function(){if(!canAction('quote'))return toast(t17('ไม่มีสิทธิ์','Access denied'));if(!activeBranch17())return toast(t17('เลือกสาขาก่อน','Select branch first'));draftQuote=cart.map(l=>({...saleLineProduct(l),qty:1,price:unitNet17(l),note:l.note,discountPct:l.discountPct,service:!!l.service}));quoteCustomer=customer;quoteBuyer19={...buyer};quoteDiscount=0;quoteEditor()}
 function stockReport17(){let q=normalized(reportQuery17),all=db.stock.filter(p=>(reportCompany17==='All'||p.company===reportCompany17)&&(reportBranch17==='All'||p.branch===reportBranch17)&&(!q||normalized(p.sku+' '+p.name+' '+p.serials.join(' ')).includes(q)));let grouped={};for(let p of all){let key=p.sku+'|'+p.company;if(!grouped[key])grouped[key]={sku:p.sku,name:p.name,company:p.company,items:[]};grouped[key].items.push(p)}return heading(t17('รายงานสต็อกสินค้า','Stock report'),t17('ค้นหาสินค้าเพื่อเบิกจากสาขาและบริษัทที่ถูกต้อง','Locate stock for picking by branch and owner'))+'<div class="panel row"><label>'+t17('ค้นหา SKU / SN / ชื่อสินค้า','Search SKU / SN / product')+'<input value="'+esc(reportQuery17)+'" onchange="reportQuery17=this.value;render()" onkeydown="if(event.key===\'Enter\'){reportQuery17=this.value;render()}"></label><label>'+t17('บริษัท','Company')+'<select onchange="reportCompany17=this.value;render()">'+opts(['All',...companies],reportCompany17)+'</select></label><label>'+t17('สาขา','Branch')+'<select onchange="reportBranch17=this.value;render()">'+opts(['All',...branches],reportBranch17)+'</select></label></div><div class="panel scroll" style="margin-top:16px"><table><thead><tr><th>SKU</th><th>'+t17('สินค้า','Product')+'</th><th>'+t17('บริษัท','Company')+'</th>'+branches.map(b=>'<th>'+esc(b)+'</th>').join('')+'<th>'+t17('รวม','Total')+'</th></tr></thead><tbody>'+Object.values(grouped).map(g=>'<tr><td>'+esc(g.sku)+'</td><td>'+esc(g.name)+'</td><td>'+badge(g.company)+'</td>'+branches.map(b=>{let p=g.items.find(x=>x.branch===b);return '<td>'+(p?'<b>'+p.qty+'</b> '+(tracked(p)?'<button class="secondary" onclick="viewSerials(\''+esc(p.id)+'\')">SN</button>':''):'—')+'</td>'}).join('')+'<td><b>'+sum(g.items.map(p=>p.qty))+'</b></td></tr>').join('')+'</tbody></table>'+(!all.length?'<div class="empty">'+t17('ไม่พบสินค้า','No stock found')+'</div>':'')+'</div>'}
 pages.splice(pages.findIndex(p=>p[0]==='pos')+1,0,['stockReport','▤','Stock report / รายงานสต็อก']);permissions.push(['stockReport','Stock report / รายงานสต็อก']);
@@ -1709,7 +1752,7 @@ for(let d of [...db.sales,...db.quotes,...db.invoices,...db.income]){let t=stamp
 const save18=save;save=function(){for(let d of [...db.sales,...db.quotes,...db.invoices,...db.income]){let t=stamp18(d);if(t)d.timestamp=t;d.currency??=system18.currency}save18()};
 const admin18=adminPage;let adminTab18='users';
 adminPage=function(){return adminTab18==='users'?admin18():systemPage18()};
-function systemPage18(){let locked=db.sales.length||db.quotes.length||db.invoices.length||db.income.length||db.purchases.length||db.orders.length;return heading(t17('ข้อมูลระบบ','System information'),t17('ตั้งค่าพื้นฐานของร้านและบริษัท','Configure business settings'))+'<div class="panel"><h3>'+t17('สกุลเงินและภาษี','Currency and tax')+'</h3><div class="row"><label>'+t17('สกุลเงินหลัก','Base currency')+'<select id="sysCurrency18" '+(locked?'disabled':'')+'>'+opts(['THB','USD','CNY','EUR','JPY'],system18.currency)+'</select></label><label>VAT<input value="7%" disabled></label><label>'+t17('เขตเวลา','Time zone')+'<input value="Asia/Bangkok (UTC+7)" disabled></label><button class="primary" onclick="saveCurrency18()" '+(locked?'disabled':'')+'>'+t17('บันทึก','Save')+'</button></div><p class="muted">'+t17('เปลี่ยนสกุลเงินได้ก่อนมีรายการธุรกรรมเท่านั้น ตัวเลขราคาเดิมจะไม่ถูกแปลง','Currency can change only before transactions exist. Existing price numbers are not converted.')+'</p></div><div class="panel" style="margin-top:16px"><div class="row between"><h3>'+t17('สาขา','Branches')+'</h3><button class="primary" onclick="branchForm18()">+ '+t17('เพิ่มสาขา','Add branch')+'</button></div><table><thead><tr><th>'+t17('ชื่อสาขา','Branch')+'</th><th>'+t17('รหัส','Code')+'</th><th>'+t17('ที่อยู่','Address')+'</th><th></th></tr></thead><tbody>'+system18.branches.map((b,i)=>'<tr><td>'+esc(b.name)+'</td><td>'+esc(b.code)+'</td><td>'+esc(b.address||'—')+'</td><td><button class="secondary" onclick="branchForm18('+i+')">'+t17('แก้ไข','Edit')+'</button></td></tr>').join('')+'</tbody></table></div><div class="panel" style="margin-top:16px"><h3>'+t17('บริษัทและคู่ค้า','Companies and suppliers')+'</h3>'+companies.map(c=>'<div class="line"><b>'+esc(sellers[c].name)+'</b><p>'+esc(sellers[c].address)+' · '+esc(sellers[c].tax)+' · '+esc(sellers[c].phone)+'</p><span class="badge">'+supplier[c]+'</span></div>').join('')+'</div><div class="panel" style="margin-top:16px"><h3>'+t17('ผู้ให้บริการขนส่ง','Shipping carriers')+'</h3>'+system18.carriers.map(c=>'<span class="badge">'+esc(c)+'</span> ').join('')+'<h3 style="margin-top:16px">BU / Cost Center</h3>'+centers.map(c=>'<span class="badge">'+esc(c)+'</span> ').join('')+'</div>'}
+function systemPage18(){let locked=db.sales.length||db.quotes.length||db.invoices.length||db.income.length||db.purchases.length||db.orders.length;return heading(t17('ข้อมูลระบบ','System information'),t17('ตั้งค่าพื้นฐานของร้านและบริษัท','Configure business settings'))+'<div class="panel"><h3>'+t17('สกุลเงินและภาษี','Currency and tax')+'</h3><div class="row"><label>'+t17('สกุลเงินหลัก','Base currency')+'<select id="sysCurrency18" '+(locked?'disabled':'')+'>'+opts(['THB','USD','CNY','EUR','JPY'],system18.currency)+'</select></label><label>VAT<input value="7%" disabled></label><label>'+t17('เขตเวลา','Time zone')+'<input value="Asia/Bangkok (UTC+7)" disabled></label><button class="primary" onclick="saveCurrency18()" '+(locked?'disabled':'')+'>'+t17('บันทึก','Save')+'</button></div><p class="muted">'+t17('เปลี่ยนสกุลเงินได้ก่อนมีรายการธุรกรรมเท่านั้น ตัวเลขราคาเดิมจะไม่ถูกแปลง','Currency can change only before transactions exist. Existing price numbers are not converted.')+'</p></div><div class="panel" style="margin-top:16px"><div class="row between"><h3>'+t17('สาขา','Branches')+'</h3><button class="primary" onclick="branchForm18()">+ '+t17('เพิ่มสาขา','Add branch')+'</button></div><table><thead><tr><th>'+t17('ชื่อสาขา','Branch')+'</th><th>'+t17('รหัส','Code')+'</th><th>'+t17('ที่อยู่','Address')+'</th><th></th></tr></thead><tbody>'+system18.branches.map((b,i)=>'<tr><td>'+esc(b.name)+'</td><td>'+esc(b.code)+'</td><td>'+esc(b.address||'—')+'</td><td><button class="secondary" onclick="branchForm18('+i+')">'+t17('แก้ไข','Edit')+'</button></td></tr>').join('')+'</tbody></table></div><div class="panel" style="margin-top:16px"><h3>'+t17('บริษัทและคู่ค้า','Companies and suppliers')+'</h3>'+companies.map(c=>'<div class="line"><b>'+esc(documentSeller(c).name)+'</b><p>'+esc(documentSeller(c).address)+' · '+esc(sellers[c].tax)+' · '+esc(sellers[c].phone)+'</p><span class="badge">'+supplier[c]+'</span></div>').join('')+'</div><div class="panel" style="margin-top:16px"><h3>'+t17('ผู้ให้บริการขนส่ง','Shipping carriers')+'</h3>'+system18.carriers.map(c=>'<span class="badge">'+esc(c)+'</span> ').join('')+'<h3 style="margin-top:16px">BU / Cost Center</h3>'+centers.map(c=>'<span class="badge">'+esc(c)+'</span> ').join('')+'</div>'}
 function saveCurrency18(){if(!allowed('admin')||db.sales.length||db.quotes.length||db.invoices.length||db.income.length||db.purchases.length||db.orders.length)return toast('ไม่สามารถเปลี่ยนสกุลเงินเมื่อมีธุรกรรมแล้ว');let c=val16('sysCurrency18');if(!['THB','USD','CNY','EUR','JPY'].includes(c))return;system18.currency=c;saveSystem18();render();toast('บันทึกแล้ว')}
 function branchForm18(i=-1){if(!allowed('admin'))return;let b=system18.branches[i]||{name:'',code:'',address:''};openModal('<h2>'+t17('ข้อมูลสาขา','Branch details')+'</h2><label>'+t17('ชื่อสาขา','Branch name')+'<input id="branchName18" value="'+esc(b.name)+'" '+(i>=0?'disabled':'')+'></label><label>'+t17('รหัสสาขา','Branch code')+'<input id="branchCode18" value="'+esc(b.code)+'"></label><label>'+t17('ที่อยู่','Address')+'<textarea id="branchAddr18">'+esc(b.address)+'</textarea></label><button class="primary" onclick="saveBranch18('+i+')">'+t17('บันทึก','Save')+'</button>')}
 function saveBranch18(i){if(!allowed('admin'))return;let name=val16('branchName18').trim(),code=normalized(val16('branchCode18')),address=val16('branchAddr18').trim();if(!name||! /^[A-Z0-9_-]{1,15}$/.test(code)||system18.branches.some((b,j)=>j!==i&&(b.name===name||b.code===code)))return toast('ตรวจสอบชื่อและรหัสสาขาไม่ซ้ำ');if(i>=0){system18.branches[i]={...system18.branches[i],code,address}}else{let n=branches.length;system18.branches.push({name,code,address});branches.push(name);let records=[...db.stock];for(let p of records.filter(p=>p.branch===branches[0]))db.stock.push({...p,id:p.id.replace(/-B\d+$/,'')+'-B'+n,branch:name,qty:0,serials:[]});save()}saveSystem18();closeModal();render();toast('บันทึกสาขาแล้ว')}
@@ -1726,7 +1769,7 @@ const docs18=docs;docs=function(){let html=docs18();return html.replace('<th>เ
 let quoteDays18=7,quoteTerms18='บริษัทผู้จำหน่าย ผู้ออกใบกำกับภาษี และบัญชีรับชำระเงิน จะได้รับการยืนยันโดยพนักงานขายก่อนการสั่งซื้อและชำระเงิน ทั้งนี้ขึ้นอยู่กับความพร้อมของสินค้า';
 const qEditor18=quoteEditor;quoteEditor=function(){qEditor18();let el=document.createElement('div');el.innerHTML='<div class="row"><label>'+t17('ยืนราคา (วัน)','Validity (days)')+'<input type="number" min="1" max="365" value="'+quoteDays18+'" onchange="quoteDays18=Math.max(1,Math.min(365,Number(this.value)||7))"></label></div><label>'+t17('เงื่อนไขใบเสนอราคา','Quotation terms')+'<textarea rows="3" oninput="quoteTerms18=this.value">'+esc(quoteTerms18)+'</textarea></label>';modal.insertBefore(el,modal.lastElementChild)};
 const qSave18=saveFlexibleQuote;saveFlexibleQuote=function(){if(!validBuyer19(quoteCustomer,quoteBuyer19))return;let n=db.quotes.length;qSave18();if(db.quotes.length>n){let q=db.quotes.at(-1);q.timestamp=stamp18(q)||new Date().toISOString();q.validUntil=datePlus18(quoteDays18);q.terms=quoteTerms18;q.seller=myName();q.currency=system18.currency;save();showDoc(q,'quote')}};
-const oldDoc18=showDoc;showDoc=function(d,type,copy=false){if(type==='sale'){oldDoc18(d,type,copy);let el=document.createElement('div');el.className='line';el.innerHTML='<b>Timestamp (ICT):</b> '+esc(time18(d))+'<br>'+t17('ผู้ขาย','Seller')+': '+esc(d.seller||'—');modal.insertBefore(el,modal.children[2]||null);return}let s=sellers[d.company],gross=money17(d.amount),base=money17(gross/1.07),vat=money17(gross-base);let title=type==='invoice'?t17('ใบแจ้งหนี้','Invoice'):t17('ใบเสนอราคา','Quotation');let subtotal=sum(d.lines.map(l=>l.qty*l.price));openModal('<div class="document18"><h2>'+title+'</h2><div class="notice">'+t17('เอกสารจำลอง','DEMO document')+'</div><div class="row between"><div><b>'+esc(s?.name||'DJI13STORE')+'</b><p>'+esc(s?.address||'')+'<br>'+esc(s?.tax||'')+' · '+esc(s?.phone||'')+'</p></div><div><b>'+esc(d.id)+'</b><p>Timestamp (ICT): '+esc(time18(d))+'<br>'+(type==='invoice'?t17('ครบกำหนด','Due date')+': '+esc(d.due||'—'):t17('ยืนราคาถึง','Valid until')+': '+esc(d.validUntil||'—'))+'</p></div></div><div class="line"><b>'+t17('ลูกค้า','Customer')+': '+esc(d.customer||'—')+'</b><p>'+Object.entries(customerLabels).map(([k,l])=>esc(l)+': '+esc(d.buyer?.[k]||'-')).join('<br>')+'</p><p>'+t17('ผู้เสนอราคา / ผู้ขาย','Prepared by / Seller')+': '+esc(d.seller||'—')+'</p></div><div class="scroll"><table><thead><tr><th>#</th><th>SKU / '+t17('รายการ','Item')+'</th><th>'+t17('จำนวน','Qty')+'</th><th>'+t17('ราคา/หน่วย','Unit price')+'</th><th>'+t17('รวม','Total')+'</th></tr></thead><tbody>'+d.lines.map((l,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc((l.sku||'')+' '+l.name)+'<br>'+esc(l.note||'')+'</td><td>'+l.qty+'</td><td>'+fmt(l.price)+'</td><td>'+fmt(l.qty*l.price)+'</td></tr>').join('')+'</tbody></table></div><div class="line row between">'+t17('รวมก่อนส่วนลด','Subtotal')+'<b>'+fmt(subtotal)+'</b></div><div class="line row between">'+t17('ส่วนลด','Discount')+'<b>'+fmt(Math.max(0,subtotal-gross))+'</b></div>'+summary17([{company:d.company||'DJI13STORE',base,vat,gross}])+(system18.currency==='THB'?'<p>'+t17('จำนวนเงินตัวอักษร','Amount in words')+': '+documentAmountWords(gross)+'</p>':'')+'<p>'+t17('เงื่อนไข','Terms')+': '+esc(d.terms||quoteTerms18)+'</p>'+(d.quote?'<p>'+t17('อ้างอิงใบเสนอราคา','Quotation reference')+': '+esc(d.quote)+'</p>':'')+'<div class="row between line"><span>'+t17('ผู้จัดทำ','Prepared by')+' __________________</span><span>'+t17('ผู้รับเอกสาร','Received by')+' __________________</span></div></div><div class="row"><button class="primary" onclick="window.print()">'+t17('พิมพ์','Print')+'</button><button class="secondary" onclick="closeModal()">'+t17('ปิด','Close')+'</button></div>')};
+const oldDoc18=showDoc;showDoc=function(d,type,copy=false){if(type==='sale'){oldDoc18(d,type,copy);let el=document.createElement('div');el.className='line';el.innerHTML='<b>Timestamp (ICT):</b> '+esc(time18(d))+'<br>'+t17('ผู้ขาย','Seller')+': '+esc(d.seller||'—');modal.insertBefore(el,modal.children[2]||null);return}let s=documentSeller(d.company),gross=money17(d.amount),base=money17(gross/1.07),vat=money17(gross-base);let title=type==='invoice'?t17('ใบแจ้งหนี้','Invoice'):t17('ใบเสนอราคา','Quotation');let subtotal=sum(d.lines.map(l=>l.qty*l.price));openModal('<div class="document18"><h2>'+title+'</h2><div class="notice">'+t17('เอกสารจำลอง','DEMO document')+'</div><div class="row between"><div><b>'+esc(s?.name||'DJI13STORE')+'</b><p>'+esc(s?.address||'')+'<br>'+esc(s?.tax||'')+' · '+esc(s?.phone||'')+'</p></div><div><b>'+esc(d.id)+'</b><p>Timestamp (ICT): '+esc(time18(d))+'<br>'+(type==='invoice'?t17('ครบกำหนด','Due date')+': '+esc(d.due||'—'):t17('ยืนราคาถึง','Valid until')+': '+esc(d.validUntil||'—'))+'</p></div></div><div class="line"><b>'+t17('ลูกค้า','Customer')+': '+esc(d.customer||'—')+'</b><p>'+Object.entries(customerLabels).map(([k,l])=>esc(l)+': '+esc(d.buyer?.[k]||'-')).join('<br>')+'</p><p>'+t17('ผู้เสนอราคา / ผู้ขาย','Prepared by / Seller')+': '+esc(d.seller||'—')+'</p></div><div class="scroll"><table><thead><tr><th>#</th><th>SKU / '+t17('รายการ','Item')+'</th><th>'+t17('จำนวน','Qty')+'</th><th>'+t17('ราคา/หน่วย','Unit price')+'</th><th>'+t17('รวม','Total')+'</th></tr></thead><tbody>'+d.lines.map((l,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc((l.sku||'')+' '+l.name)+'<br>'+esc(l.note||'')+'</td><td>'+l.qty+'</td><td>'+fmt(l.price)+'</td><td>'+fmt(l.qty*l.price)+'</td></tr>').join('')+'</tbody></table></div><div class="line row between">'+t17('รวมก่อนส่วนลด','Subtotal')+'<b>'+fmt(subtotal)+'</b></div><div class="line row between">'+t17('ส่วนลด','Discount')+'<b>'+fmt(Math.max(0,subtotal-gross))+'</b></div>'+summary17([{company:d.company||'DJI13STORE',base,vat,gross}])+(system18.currency==='THB'?'<p>'+t17('จำนวนเงินตัวอักษร','Amount in words')+': '+documentAmountWords(gross)+'</p>':'')+'<p>'+t17('เงื่อนไข','Terms')+': '+esc(d.terms||quoteTerms18)+'</p>'+(d.quote?'<p>'+t17('อ้างอิงใบเสนอราคา','Quotation reference')+': '+esc(d.quote)+'</p>':'')+'<div class="row between line"><span>'+t17('ผู้จัดทำ','Prepared by')+' __________________</span><span>'+t17('ผู้รับเอกสาร','Received by')+' __________________</span></div></div><div class="row"><button class="primary" onclick="window.print()">'+t17('พิมพ์','Print')+'</button><button class="secondary" onclick="closeModal()">'+t17('ปิด','Close')+'</button></div>')};
 const invoiceSave18=saveInvoice16;saveInvoice16=function(){let n=db.invoices.length;invoiceSave18();if(db.invoices.length>n){let d=db.invoices.at(-1);d.timestamp=new Date(Number(d.id.slice(4))).toISOString();d.seller=myName();d.currency=system18.currency;save();showDoc(d,'invoice')}};
 saveSystem18();save();
 
@@ -1764,7 +1807,7 @@ function bulkCommit20(){if(!canBulk20()||!bulkRows20.length||bulkRows20.some(r=>
 /* V1.11 document presentation; preserves stored transaction figures */
 function docMoney21(n,d){let c=d.currency||system18.currency||'THB';return esc((Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}))}
 function docPair21(label,value){return '<div class="doc-pair"><span>'+esc(label)+'</span><strong>'+esc(value??'—')+'</strong></div>'}
-function docHeader21(d,title,sub){let s=sellers[d.company];return '<div class="doc-head"><div><div class="doc-brand">DJI13STORE<span>SMART POS</span></div><div class="doc-company">'+esc(s?.name||'DJI13STORE')+'</div>'+(s?'<div>'+esc(s.address)+'</div><div>'+t17('เลขประจำตัวผู้เสียภาษี','Tax ID')+': '+esc(s.tax)+'</div><div>'+t17('โทรศัพท์','Phone')+': '+esc(s.phone)+'</div>':'')+'</div><div class="doc-heading"><div class="doc-type">'+esc(title)+'</div><div class="doc-sub">'+esc(sub||'')+'</div>'+docPair21(t17('เลขที่เอกสาร','Document no.'),d.id)+docPair21(t17('วันที่ / เวลา (ICT)','Date / time (ICT)'),time18(d))+'</div></div><div class="doc-demo">'+t17('เอกสารตัวอย่าง — ไม่ใช่เอกสารภาษีจริง','DEMO — not a valid tax document')+'</div>'}
+function docHeader21(d,title,sub){let s=documentSeller(d.company);return '<div class="doc-head"><div><div class="doc-brand">DJI13STORE<span>SMART POS</span></div><div class="doc-company" data-company-identity>'+esc(s?.name||'DJI13STORE')+'</div>'+(s?'<div data-company-identity>'+esc(s.address)+'</div><div>'+t17('เลขประจำตัวผู้เสียภาษี','Tax ID')+': '+esc(s.tax)+'</div><div>'+t17('โทรศัพท์','Phone')+': '+esc(s.phone)+'</div>':'')+'</div><div class="doc-heading"><div class="doc-type">'+esc(title)+'</div><div class="doc-sub">'+esc(sub||'')+'</div>'+docPair21(t17('เลขที่เอกสาร','Document no.'),d.id)+docPair21(t17('วันที่ / เวลา (ICT)','Date / time (ICT)'),time18(d))+'</div></div><div class="doc-demo">'+t17('เอกสารตัวอย่าง — ไม่ใช่เอกสารภาษีจริง','DEMO — not a valid tax document')+'</div>'}
 function docSignature21(labels,names=[]){return '<div class="doc-signatures">'+labels.map((l,i)=>'<div><div class="doc-signline">'+esc(names[i]||'')+'</div><strong>'+esc(l)+'</strong><div>'+t17('วันที่','Date')+' __________________</div></div>').join('')+'</div>'}
 function paperAction(icon,label,tag,attributes){
   return '<span class="paper-action"><'+tag+' '+attributes+' aria-label="'+esc(label)+'">'+
@@ -1811,10 +1854,10 @@ function companyLetterhead(company, cssClass){
 }
 
 function paperDocumentHeader(d,title,buyerDetails,documentDetails,{includeBuyer=true}={}){
-  const seller=sellers[d.company];
+  const seller=documentSeller(d.company);
   const letterhead=companyLetterhead(d.company,'paper-logo');
   return '<div class="doc-head paper-company'+(letterhead?' has-letterhead':'')+'">'+letterhead+
-    '<div'+(letterhead?'':' class="letterhead-company-details"')+'><strong>'+esc(seller?.name||d.company||'DJI13STORE')+'</strong>'+esc(seller?.address||'')+
+    '<div'+(letterhead?'':' class="letterhead-company-details"')+'><strong data-company-identity>'+esc(seller?.name||d.company||'DJI13STORE')+'</strong><div data-company-identity>'+esc(seller?.address||'')+'</div>'+
     '<div>โทร '+esc(seller?.phone||'—')+' · เลขประจำตัวผู้เสียภาษี '+esc(seller?.tax||'—')+'</div></div></div>'+
     '<h2 class="paper-title">'+esc(title)+'</h2><p class="paper-demo">เอกสารตัวอย่างสำหรับทดสอบระบบ</p>'+
     '<div class="paper-meta"><div>'+(includeBuyer?
@@ -2584,7 +2627,7 @@ function inventoryTabs26(){return '<div class="panel inventory-tabs26"><h2>'+t17
 function goInventory26(k){if(!inventoryAccess26(k))return toast('ไม่มีสิทธิ์');inventoryTab26=k;nav(k)}
 function goInventoryHome26(){let k=inventoryAccess26(inventoryTab26)?inventoryTab26:inventoryPages26.find(inventoryAccess26);if(k)goInventory26(k)}
 const nav26=nav;nav=function(p){if(p==='stockIssue26'){if(!inventoryAccess26(p))return toast('ไม่มีสิทธิ์');page=p;render();return}nav26(p)};
-const render26=render;render=function(){if(page==='stockIssue26'&&currentUser()&&inventoryAccess26('stockIssue26')){let old=page;page='stock';render26();page=old;app.innerHTML=issuePage26()}else render26();if(!currentUser())return;let navEl=document.getElementById('nav'),buttons=[...navEl.querySelectorAll('button')],invButtons=buttons.filter(b=>inventoryPages26.some(k=>b.getAttribute('onclick')?.includes("nav('"+k+"')")));if(invButtons.length){let b=document.createElement('button');b.textContent='▤　'+t17('สต็อกสินค้า','Inventory');b.className=inventoryPages26.includes(page)?'active':'';b.onclick=goInventoryHome26;b.id='inventoryNav';invButtons[0].before(b);invButtons.forEach(x=>x.remove())}if(inventoryPages26.includes(page)){inventoryTab26=page;app.insertAdjacentHTML('afterbegin',inventoryTabs26())}};
+const render26=render;render=function(){if(page==='stockIssue26'&&currentUser()&&inventoryAccess26('stockIssue26')){let old=page;page='stock';render26();page=old;app.innerHTML=issuePage26();translate16(app)}else render26();if(!currentUser())return;let navEl=document.getElementById('nav'),buttons=[...navEl.querySelectorAll('button')],invButtons=buttons.filter(b=>inventoryPages26.some(k=>b.getAttribute('onclick')?.includes("nav('"+k+"')")));if(invButtons.length){let b=document.createElement('button');b.textContent='▤　'+t17('สต็อกสินค้า','Inventory');b.className=inventoryPages26.includes(page)?'active':'';b.onclick=goInventoryHome26;b.id='inventoryNav';invButtons[0].before(b);invButtons.forEach(x=>x.remove())}if(inventoryPages26.includes(page)){inventoryTab26=page;app.insertAdjacentHTML('afterbegin',inventoryTabs26())}};
 db.stockIssues26??=[];const fresh26=fresh;fresh=function(){let d=fresh26();d.stockIssues26=[];return d};
 function issuePage26(){return heading(t17('จ่ายสินค้าออก','Stock issue'),t17('จ่ายออกที่ไม่ใช่การขาย เช่น ใช้ภายใน หรือเบิกอุปกรณ์ · ไม่สร้างรายได้','Non-sales stock issue, e.g. internal use; does not create revenue'))+'<div class="panel">'+btn24(t17('+ สร้างใบจ่ายออก','+ New stock issue'),'issueForm26()','primary')+'</div>'+box24(t17('ประวัติการจ่ายออก','Issue history'),table24(['เลขที่','เวลา','SKU','บริษัท','สาขา','จำนวน','เหตุผล','ผู้รับ',''],db.stockIssues26.filter(scope24).map((r)=>[esc(r.id),esc(r.at),esc(r.sku),esc(r.company),esc(r.branch),r.qty,esc(r.reason),esc(r.receiver),btn24(t17('พิมพ์','Print'),'printIssue26('+db.stockIssues26.indexOf(r)+')')])) )}
 function issueForm26(){if(!inventoryAccess26('stockIssue26'))return;pickStock24(t17('สร้างใบจ่ายสินค้า','Create stock issue'),field24('จำนวน','issueQty26','number','1')+field24('เหตุผล / งานที่เบิก','issueReason26')+field24('ผู้รับสินค้า','issueReceiver26')+field24('เลขอ้างอิง (ถ้ามี)','issueRef26','text','',false)+'<label>SN/IMEI (พิมพ์หรือสแกน ทีละบรรทัด)<textarea id="issueSN26" rows="4"></textarea></label>','issueCommit26(event)')}
@@ -3315,7 +3358,7 @@ function monthlyVatPanel(){
     '" aria-label="'+name+'" onchange="'+key+'=this.value;render()"></label>';
   return box24(t17('สรุป VAT รายเดือน','Monthly VAT summary'),'<div class="row">'+monthField('จากเดือนภาษี','vatMonthFrom',from)+
     monthField('ถึงเดือนภาษี','vatMonthTo',to)+(canAction('export')?btn24(t17('ดาวน์โหลด Excel VAT','Download VAT Excel'),'downloadMonthlyVat()','primary'):'')+
-    '</div><p class="muted">'+monthlyVatNotes().map(esc).join(' · ')+'</p>'+
+    '</div><p class="muted">'+monthlyVatNotes().map(note=>esc(translateText16(note))).join(' · ')+'</p>'+
     (report?.summary.length?table24(monthlyVatHeaders,report.summary.map(row=>[...row.slice(0,4).map(esc),...row.slice(4).map(revenueMoney)])):
       '<p class="empty">'+(report?'ไม่พบยอด VAT ในช่วงเดือนที่เลือก':'เดือนเริ่มต้นต้องไม่เกินเดือนสิ้นสุด')+'</p>')+
     (report?.reviews.length?'<p class="notice">มีรายการรอตรวจสอบ '+report.reviews.length+' รายการ ดูรายละเอียดใน Excel</p>':''));
@@ -3326,24 +3369,24 @@ function downloadMonthlyVat(){
   if(!report||(report.summary.length===0&&report.reviews.length===0))return toast('ไม่พบข้อมูล VAT ตามเงื่อนไข');
   if(!window.XLSX)return toast('โหลดเครื่องมือ Excel ไม่สำเร็จ');
   const book=XLSX.utils.book_new();
-  appendExcelSheet(book,'สรุป VAT รายเดือน',monthlyVatHeaders,report.summary,[15,18,20,14,20,20,20,20,20]);
+  appendExcelSheet(book,t17('สรุป VAT รายเดือน','Monthly VAT summary'),monthlyVatHeaders.map(translateText16),report.summary,[15,18,20,14,20,20,20,20,20]);
   const detail=['เดือนภาษี','วันที่เอกสาร','บริษัท','สาขา','เลขเอกสาร','อ้างอิง','ลูกค้า / ผู้จำหน่าย','เลขผู้เสียภาษี',
     'สกุลเงินรายงาน','ฐานภาษี','VAT','รวม VAT'];
   const values=row=>[row.month,row.day,row.company,row.branch,row.number,row.sourceId,row.name,row.taxId,
     row.currency,row.base,row.vat,row.total];
-  appendExcelSheet(book,'ภาษีขาย',detail,report.output.map(values),[15,17,18,20,31,31,36,22,17,18,18,18]);
-  appendExcelSheet(book,'ภาษีซื้อ',[...detail,'สกุลเงินเอกสาร','อัตราแปลง'],
+  appendExcelSheet(book,translateText16('ภาษีขาย'),detail.map(translateText16),report.output.map(values),[15,17,18,20,31,31,36,22,17,18,18,18]);
+  appendExcelSheet(book,translateText16('ภาษีซื้อ'),[...detail,'สกุลเงินเอกสาร','อัตราแปลง'].map(translateText16),
     report.input.map(row=>[...values(row),row.originalCurrency,row.rate]),[15,17,18,20,31,31,36,22,17,18,18,18,18,15]);
-  appendExcelSheet(book,'รอตรวจสอบ',['เดือนภาษี','บริษัท','สาขา','เลขเอกสาร','ประเด็น'],
-    report.reviews,[15,18,20,31,68]);
-  appendExcelSheet(book,'วิธีอ่านรายงาน',['คำอธิบาย'],monthlyVatNotes().map(note=>[note]),[110]);
+  appendExcelSheet(book,translateText16('รอตรวจสอบ'),['เดือนภาษี','บริษัท','สาขา','เลขเอกสาร','ประเด็น'].map(translateText16),
+    report.reviews.map(row=>[...row.slice(0,4),translateText16(row[4])]),[15,18,20,31,68]);
+  appendExcelSheet(book,translateText16('วิธีอ่านรายงาน'),[translateText16('คำอธิบาย')],monthlyVatNotes().map(note=>[translateText16(note)]),[110]);
   XLSX.writeFile(book,'vat-monthly-'+report.from+'-to-'+report.to+'.xlsx',{compression:true});
 }
 function printRevenueReport(){
   if(!mayViewRevenue())return;
   const entries=revenueEntries(),meta={id:'—',company:reportCompany,timestamp:now24()};
   docOpen21(docHeader21(meta,'รายงานรายได้','')+
-    '<p>'+esc('ช่วงวันที่ '+(revenueFrom||'ทั้งหมด')+' ถึง '+(revenueTo||'ทั้งหมด')+' · สาขา '+(reportBranch==='All'?'ทั้งหมด':reportBranch)+' · Cost Center '+(reportCenter==='All'?'ทั้งหมด':reportCenter))+'</p>'+
+    '<p>'+esc(t17('ช่วงวันที่ ','Date range ')+(revenueFrom||t17('ทั้งหมด','All'))+t17(' ถึง ',' to ')+(revenueTo||t17('ทั้งหมด','All'))+t17(' · สาขา ',' · Branch ')+(reportBranch==='All'?t17('ทั้งหมด','All'):reportBranch)+' · Cost Center '+(reportCenter==='All'?t17('ทั้งหมด','All'):reportCenter))+'</p>'+
     '<div class="revenue-print">'+revenueSummary(entries)+revenueDetail(entries)+'</div>'+revenueNotes()+docSignature21(['ผู้จัดทำ','ผู้ตรวจสอบ'],[myName()]));
 }
 function canExportPurchases(){return canAction('export')&&allowed('purchase')}
@@ -3424,8 +3467,8 @@ function refreshRevenueExcel(){
     t17('ประเภท','Type'),t17('บริษัท','Company'),t17('ยอดตามเอกสาร','Document total')],
     entries.map(row=>{
       const key=revenueExcelKey(row);
-      return ['<input type="checkbox" name="revenueRow" aria-label="'+esc(row.id+' · '+row.kind)+'" value="'+esc(key)+'" '+(previous.has(key)?'checked':'')+'>',
-        esc(row.day||'—'),esc(row.id),esc(row.kind),esc(row.company),row.gross==null&&row.base==null?'—':esc(goodsMoney(row.gross??row.base,row.currency))];
+      return ['<input type="checkbox" name="revenueRow" aria-label="'+esc(row.id+' · '+translateText16(row.kind))+'" value="'+esc(key)+'" '+(previous.has(key)?'checked':'')+'>',
+        esc(row.day||'—'),esc(row.id),esc(translateText16(row.kind)),esc(row.company),row.gross==null&&row.base==null?'—':esc(goodsMoney(row.gross??row.base,row.currency))];
     })):'<p role="status">'+(entries?t17('ไม่พบรายการ','No entries found'):t17('เวลาเริ่มต้นต้องมาก่อนเวลาสิ้นสุด','Start time must precede end time'))+'</p>';
 }
 function appendExcelSheet(book,name,headers,rows,widths){
@@ -4502,10 +4545,62 @@ function exportHistoricalStock(){
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function englishCompanyProfile(company){
+  return system18.companyEnglish?.[company]||{};
+}
+function documentSeller(company){
+  const registered=sellers[company];
+  if(!registered||lang16!=='en')return registered;
+  const english=englishCompanyProfile(company);
+  return {...registered,name:english.name||registered.name,address:english.address||registered.address};
+}
+function editEnglishCompany(company){
+  if(currentUser()?.role!=='admin'||!companies.includes(company))return;
+  const english=englishCompanyProfile(company),registered=sellers[company];
+  openModal('<h2>'+esc(t17('ข้อมูลบริษัทภาษาอังกฤษ','English company details'))+' · '+esc(company)+'</h2>'+
+    '<p class="muted" data-company-identity lang="th">'+esc(registered.name)+'<br>'+esc(registered.address)+'</p>'+
+    '<form onsubmit="saveEnglishCompany(event,this.dataset.company)" data-company="'+esc(company)+'">'+
+    '<label>'+t17('ชื่อบริษัทจดทะเบียนภาษาอังกฤษ','Registered company name in English')+
+    '<input name="companyName" maxlength="200" lang="en" value="'+esc(english.name||'')+'"></label>'+
+    '<label>'+t17('ที่อยู่จดทะเบียนภาษาอังกฤษ','Registered address in English')+
+    '<textarea name="companyAddress" maxlength="400" lang="en" rows="3">'+esc(english.address||'')+'</textarea></label>'+
+    '<p class="muted">'+t17('กรอกตามข้อมูลจดทะเบียน รวมคำว่า Head Office หากระบุไว้ ล้างทั้งสองช่องเพื่อกลับไปใช้ข้อมูลภาษาไทย',
+    'Enter the registered details, including “Head Office” if applicable. Clear both fields to use the Thai details again.')+'</p>'+
+    '<button class="primary" type="submit">'+t17('บันทึก','Save')+'</button></form>');
+}
+function saveEnglishCompany(event,company){
+  event.preventDefault();
+  if(currentUser()?.role!=='admin'||!companies.includes(company))return;
+  const fields=new FormData(event.currentTarget);
+  const name=String(fields.get('companyName')||'').trim(),address=String(fields.get('companyAddress')||'').trim();
+  if((name||address)&&(!/[a-z]/i.test(name)||!/[a-z]/i.test(address)||/[ก-๙]/.test(name+address)||
+    name.length>200||address.length>400)){
+    return toast(t17('กรอกชื่อและที่อยู่ภาษาอังกฤษให้ครบทั้งสองช่อง','Enter both the company name and address in English.'));
+  }
+  const profiles={...system18.companyEnglish};
+  if(name)profiles[company]={name,address};
+  else delete profiles[company];
+  system18.companyEnglish=profiles;
+  saveSystem18();
+  closeModal();render();
+  toast(t17('บันทึกข้อมูลบริษัทแล้ว','Company details saved.'));
+}
 const settingsBeforeCompanies=settings;
 settings=function(){
-  return settingsBeforeCompanies()+(currentUser()?.role==='admin'?posShiftSettingCard():'')+box24('ข้อมูลบริษัท',table24(['ชื่อบริษัท','ที่อยู่','เลขประจำตัวผู้เสียภาษี','เบอร์โทร'],
-    companies.map(company=>{const s=sellers[company];return [s.name,s.address,s.tax,s.phone].map(esc)})));
+  const admin=currentUser()?.role==='admin';
+  return settingsBeforeCompanies()+(admin?posShiftSettingCard():'')+
+    box24(t17('ข้อมูลบริษัทสำหรับออกเอกสาร','Company details for documents'),
+      '<p class="muted">'+t17('เมื่อเลือก English เอกสารจะใช้ชื่อและที่อยู่ภาษาอังกฤษที่บันทึกไว้ หากยังไม่ได้ตั้งค่าจะใช้ข้อมูลจดทะเบียนภาษาไทย',
+        'English documents use the saved English name and address. Until these are configured, documents show the registered Thai details.')+'</p>'+
+      companies.map(company=>{
+        const registered=sellers[company],english=englishCompanyProfile(company);
+        return '<div class="line"><div class="row between"><strong>'+esc(company)+'</strong>'+
+          (admin?btn24(t17('แก้ไขข้อมูลภาษาอังกฤษ','Edit English details'),"editEnglishCompany('"+company+"')"):'')+
+          '</div><div data-company-identity lang="th">'+esc(registered.name)+'<br>'+esc(registered.address)+'</div>'+
+          (english.name?'<div data-company-identity lang="en"><b>'+esc(english.name)+'</b><br>'+esc(english.address)+'</div>':
+            '<p class="muted">'+t17('ยังไม่ได้ตั้งค่าข้อมูลภาษาอังกฤษ','English details are not set.')+'</p>')+
+          '<div>'+t17('เลขประจำตัวผู้เสียภาษี','Tax ID')+' '+esc(registered.tax)+' · '+t17('โทรศัพท์','Phone')+' '+esc(registered.phone)+'</div></div>';
+      }).join(''));
 };
 
 /* Post one supplier bill as a single stock receipt, with optional PI / PO allocation. */
@@ -5839,6 +5934,7 @@ new MutationObserver(addDialogBackButton).observe(modal,{childList:true});
 const renderWithSideMenu=render;
 render=function(){
   trackWorkspaceView();
+  document.documentElement.lang=lang16;
   renderWithSideMenu();
   addWorkspaceBackButton();
   syncSideMenu();
