@@ -514,6 +514,22 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .shift-setting{display:flex;align-items:center;gap:8px;min-height:44px}
   .shift-setting input{width:19px;height:19px;accent-color:#087c70}
 }
+@media screen{
+  .pos-branch-actions{margin-inline-start:auto;flex-wrap:wrap}
+  .pos-shift-action{display:inline-flex;align-items:center;gap:7px}
+  .pos-shift-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:#fff;background:#087c70}
+  .pos-shift-state{font-size:11px;white-space:nowrap;color:#385a78}
+  .pos-shift-state[data-open=true]{color:#116d58}
+  .shift-count-total{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;min-height:48px}
+  .shift-count-total output{display:block;width:14ch;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.2}
+  .shift-count-total.shift-expected,.shift-count-total.shift-variance{margin-block:8px;background:#e9f0f9;color:#263f62}
+  .shift-expected output,.shift-variance output{font-size:16px}
+  #shiftDenominationPanel table{width:100%;table-layout:fixed}
+  #shiftDenominationPanel th:first-child{width:35%}
+  #shiftDenominationPanel th:nth-child(2){width:27%}
+  #shiftDenominationPanel input{width:min(100%,88px)}
+  #shiftDenominationPanel td:nth-child(3){font-variant-numeric:tabular-nums;white-space:nowrap}
+}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><div class="row"><div id="textSizeControls" role="group"><button id="textSmaller" type="button" onclick="setTextSize(uiTextSize-1)">A−</button><button id="textBigger" type="button" onclick="setTextSize(uiTextSize+1)">A+</button></div><div class="row" id="userBar"></div></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
 const A='13Store',B='DroneInno', companies=[A,B], supplier={[A]:'Azure',[B]:'BigCam'}, fmt=n=>{let c='THB';try{c=JSON.parse(localStorage.getItem('dji13-demo-smartpos-system-v1')||'{}').currency||'THB'}catch{}return (c==='THB'?'฿':c+' ')+Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}, esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), date=()=>new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}), badge=c=>'<span class="badge '+(c===B?'green':'')+'">'+c+'</span>';
 const seed=[['D001','DJI Mini 4 Pro','Drone',25900,21800,5,4],['D002','DJI Air 3S','Drone',37900,32500,3,2],['D003','DJI Avata 2','Drone',19900,16500,0,5],['C001','Osmo Pocket 3','Camera',17900,14500,7,3],['C002','Osmo Action 5 Pro','Camera',12900,10000,5,6],['M001','DJI Mic 2','Audio',11900,9100,4,8],['M002','DJI Mic Mini','Audio',5490,4100,0,9],['X001','DJI ND Filter Set','Accessory',1890,1200,12,5],['X002','Intelligent Flight Battery','Accessory',3490,2600,10,7]];
@@ -2243,13 +2259,13 @@ function applyPromo24(i){let p=db.promos[i];if(!canAction('sell')||!p?.active||p
 function promoForm24(){if(!right24('promotionManage'))return;form24('สร้างโปรโมชั่น / Promotion',field24('ชื่อ','promoName24')+select24('SKU','promoSKU24','<option>All</option>'+[...new Set(db.stock.map(p=>p.sku))].map(v=>'<option>'+esc(v)+'</option>').join(''))+field24('ส่วนลด %','promoPct24','number')+field24('จำนวนขั้นต่ำในบิล (Bundle threshold)','promoMin24','number','1')+field24('เริ่ม','promoStart24','date',todayISO())+field24('สิ้นสุด','promoEnd24','date',todayISO()),'promoSave24(event)')}
 function promoSave24(e){e.preventDefault();if(!right24('promotionManage'))return;let name=val16('promoName24').trim(),percent=Number(val16('promoPct24')),start=val16('promoStart24'),end=val16('promoEnd24'),min=Number(val16('promoMin24'));if(!Number.isInteger(min)||min<1||!name||!Number.isFinite(percent)||percent<0||percent>100||end<start)return toast('ข้อมูลไม่ถูกต้อง');if(safe24('Create promotion',()=>db.promos.push({name,sku:val16('promoSKU24'),percent,start,end,min,active:true}))) {closeModal();render()}}
 function togglePromo24(i){if(right24('promotionManage')&&db.promos[i]&&safe24('Toggle promotion',()=>db.promos[i].active=!db.promos[i].active))render()}
-function splitForm24(){if(!validateSaleTerms()||saleCreditDays>0)return toast(t17('เลือก BU และใช้เครดิต 0 วันสำหรับชำระหลายช่องทาง','Select a BU and use a zero-day term for split payments'));if(!totals17().some(group=>group.gross>0))return toast(t17('บิล 0 บาทให้ใช้บันทึกจ่ายสินค้า','Use the zero-value issue action for a zero-total sale'));if(!canAction('sell')||!validSale17()||!validBuyer19(customer,buyer)||!discountOK24())return toast('ตรวจสอบข้อมูลหรือขออนุมัติส่วนลด');let groups=totals17();evidence=null;evidenceBusy=false;openModal('<h2>ชำระหลายช่องทาง / Split payment</h2>'+summary17(groups)+zeroSaleFields(groups)+groups.map(g=>'<div class="line"><b>'+esc(g.company)+'</b>'+Object.keys(payLabels).map((m,j)=>field24(m,'split24-'+g.company+'-'+j,'number','0')).join('')+'</div>').join('')+'<label>แนบหลักฐานรวม PDF / รูปภาพ<input aria-label="แนบรูปหรือไฟล์หลักฐานการชำระเงิน" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" onchange="readEvidence(this)"></label><small id="evStatus"></small>'+btn24('ยืนยัน','splitCommit24()','primary'))}
+function splitForm24(){if(appliedPlan24===null&&!requireCheckoutShift())return;if(!validateSaleTerms()||saleCreditDays>0)return toast(t17('เลือก BU และใช้เครดิต 0 วันสำหรับชำระหลายช่องทาง','Select a BU and use a zero-day term for split payments'));if(!totals17().some(group=>group.gross>0))return toast(t17('บิล 0 บาทให้ใช้บันทึกจ่ายสินค้า','Use the zero-value issue action for a zero-total sale'));if(!canAction('sell')||!validSale17()||!validBuyer19(customer,buyer)||!discountOK24())return toast('ตรวจสอบข้อมูลหรือขออนุมัติส่วนลด');let groups=totals17();evidence=null;evidenceBusy=false;openModal('<h2>ชำระหลายช่องทาง / Split payment</h2>'+summary17(groups)+zeroSaleFields(groups)+groups.map(g=>'<div class="line"><b>'+esc(g.company)+'</b>'+Object.keys(payLabels).map((m,j)=>field24(m,'split24-'+g.company+'-'+j,'number','0')).join('')+'</div>').join('')+'<label>แนบหลักฐานรวม PDF / รูปภาพ<input aria-label="แนบรูปหรือไฟล์หลักฐานการชำระเงิน" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" onchange="readEvidence(this)"></label><small id="evStatus"></small>'+btn24('ยืนยัน','splitCommit24()','primary'))}
 function splitCommit24(){if(!validateSaleTerms()||saleCreditDays>0)return;if(appliedPlan24!==null&&!db.plans[appliedPlan24])return toast('Invalid plan');if(!canAction('sell')||!validSale17()||!discountOK24()||!evidence||evidenceBusy)return toast('ตรวจสอบรายการและหลักฐาน');let groups=totals17(),parts={};for(let g of groups){let a=Object.keys(payLabels).map((m,j)=>({method:m,amount:Number(val16('split24-'+g.company+'-'+j))}));let plan=appliedPlan24===null?null:db.plans[appliedPlan24],credit=plan&&plan.company===g.company&&!plan.settled?money17(sum(plan.payments.map(x=>x.amount))):0;if(a.some(x=>!Number.isFinite(x.amount)||x.amount<0)||money17(sum(a.map(x=>x.amount))+credit)!==g.gross)return toast('ยอดชำระต้องตรงแต่ละบริษัท');parts[g.company]=[...a.filter(x=>x.amount>0),...(credit?[{method:'Deposit',amount:credit,reference:plan.id}]:[])]}splitParts24=parts;let old=payment;payment='Split';commitSale();payment=old;splitParts24=null;appliedPlan24=null}
 let splitParts24=null;
 function planForm24(){if(!right24('paymentPlans'))return;let qs=db.quotes.filter(q=>q.company&&companies.includes(q.company)&&!db.plans.some(p=>p.quote===q.id));form24('เงินมัดจำ / แบ่งชำระ',select24('อ้างอิงใบเสนอราคา','planQuote24',qs.map(q=>'<option value="'+esc(q.id)+'">'+esc(q.id+' · '+q.customer+' · '+fmt(q.amount))+'</option>').join(''))+field24('กำหนดชำระ','planDue24','date',todayISO()),'planSave24(event)')}
 function planSave24(e){e.preventDefault();if(!right24('paymentPlans'))return;let q=db.quotes.find(q=>q.id===val16('planQuote24'));if(!q||!scope24(q)||db.plans.some(p=>p.quote===q.id))return toast('ไม่พบใบเสนอราคาหรือไม่มีสิทธิ์');if(safe24('Create payment plan',()=>db.plans.push({id:id24('PLAN'),quote:q.id,customer:q.customer,company:q.company,branch:q.branch,total:q.amount,due:val16('planDue24'),payments:[]}))){closeModal();render()}}
 function planPay24(i){let p=db.plans[i];if(!right24('paymentPlans')||!p||!scope24(p))return;form24('บันทึกเงินรับ / Installment',field24('จำนวนเงิน','planAmount24','number')+select24('ช่องทาง','planMethod24',opts(Object.keys(payLabels),'Transfer'))+field24('เลขอ้างอิงหลักฐาน','planRef24'), 'planCommit24(event,'+i+')')}
-function planCommit24(e,i){e.preventDefault();let p=db.plans[i],a=money17(Number(val16('planAmount24'))),ref=val16('planRef24').trim();if(!right24('paymentPlans')||!p||p.settled||!scope24(p)||operationLocked24(p.company,p.branch)||!Number.isFinite(a)||a<=0||a>money17(p.total-sum(p.payments.map(x=>x.amount)))||!ref||p.payments.some(x=>x.ref===ref))return toast('ยอดชำระหรือข้อมูลไม่ถูกต้อง');if(safe24('Plan payment '+p.id,()=>{
+function planCommit24(e,i){e.preventDefault();let p=db.plans[i],a=money17(Number(val16('planAmount24'))),ref=val16('planRef24').trim();if(!right24('paymentPlans')||!p||p.settled||!scope24(p)||operationLocked24(p.company,p.branch)||!Number.isFinite(a)||a<=0||a>money17(p.total-sum(p.payments.map(x=>x.amount)))||!ref||p.payments.some(x=>x.ref===ref))return toast('ยอดชำระหรือข้อมูลไม่ถูกต้อง');if(!requirePaymentShift(p.branch))return;if(safe24('Plan payment '+p.id,()=>{
   const method=val16('planMethod24');
   p.payments.push({amount:a,method,ref,at:now24(),by:myName()});
   recordShiftEntry(p.branch,'deposit',p.id+' · '+ref,method,a,p.currency||system18.currency);
@@ -2346,8 +2362,8 @@ const dashRows24=dashRows;dashRows=function(){return dashRows24().filter(scope24
 const incomeRows24=incomeRows18;incomeRows18=function(){return incomeRows24().filter(scope24).map(netSale24)};
 const allIncome24=allIncome;allIncome=function(){return allIncome24().filter(scope24).map(d=>db.sales.some(s=>s.id===d.id)?netSale24(d):d)};
 const canVoid24=canVoid23;canVoid23=function(d){return canVoid24(d)&&scope24(d)&&!operationLocked24(d.company,d.branch,d.isoDate||todayISO())&&!db.returns.some(r=>r.sale===d.id)};
-const checkout24=checkout;checkout=function(){if(!requireOpenBranches(activeBranch17()))return;if(!discountOK24())return toast('ส่วนลดเกินสิทธิ์ กรุณาขออนุมัติ');checkout24()};
-const commitSale24=commitSale;commitSale=function(){if(!requireOpenBranches(activeBranch17()))return;if(!discountOK24())return toast('ส่วนลดเกินสิทธิ์');let n=db.sales.length,key=JSON.stringify(cart.map(l=>[l.id,l.serials,l.discountPct]));commitSale24();if(db.sales.length>n){for(let d of db.sales.slice(n)){if(splitParts24)d.paymentParts=splitParts24[d.company]||[];}let a=db.approvals.find(a=>a.key===key&&a.user===uid24()&&a.status==='approved'&&!a.used);if(a)a.used=true;safe24('Sale '+db.sales.at(-1).group,()=>{})}};
+const checkout24=checkout;checkout=function(){if(!requireOpenBranches(activeBranch17()))return;if(!discountOK24())return toast('ส่วนลดเกินสิทธิ์ กรุณาขออนุมัติ');if(!requireCheckoutShift())return;checkout24()};
+const commitSale24=commitSale;commitSale=function(){if(!requireOpenBranches(activeBranch17()))return;if(!discountOK24())return toast('ส่วนลดเกินสิทธิ์');if(!requireCheckoutShift())return;let n=db.sales.length,key=JSON.stringify(cart.map(l=>[l.id,l.serials,l.discountPct]));commitSale24();if(db.sales.length>n){for(let d of db.sales.slice(n)){if(splitParts24)d.paymentParts=splitParts24[d.company]||[];}let a=db.approvals.find(a=>a.key===key&&a.user===uid24()&&a.status==='approved'&&!a.used);if(a)a.used=true;safe24('Sale '+db.sales.at(-1).group,()=>{})}};
 function openHeldSales(){
   if(!right24('holdOrders')||!canAction('sell'))return;
   const rows=heldSalesAtBranch();
@@ -2369,8 +2385,7 @@ function posTools(){
     (held?btn24(t17('พักบิล','Hold order'),'hold24()')+
       '<button class="secondary" onclick="openHeldSales()">'+t17('บิลที่พักไว้','Held orders')+
       (heldCount?' <span class="badge">'+heldCount+'</span>':'')+'</button>':'')+
-    (canAction('sell')?btn24(t17('เพิ่มค่าบริการ','Add service'),'openPosService()')+
-      btn24(activePosShift(activeBranch17())?t17('กะขาย · เปิดอยู่','Shift · Open'):t17('กะขาย / รายงาน','Shifts / Reports'),'openPosShiftDesk()'):'')+
+    (canAction('sell')?btn24(t17('เพิ่มค่าบริการ','Add service'),'openPosService()'):'')+
     btn24(t17('ชำระหลายช่องทาง','Split payment'),'appliedPlan24=null;splitForm24()')+
     btn24(t17('ขออนุมัติส่วนลด','Request discount approval'),'requestDiscount24()')+
     (right24('retailOps')?btn24(t17('งานขายเพิ่มเติม','Retail operations'),"nav('retailOps')"):'')+
@@ -3947,6 +3962,7 @@ function writeInvoicePayment(index){
     amount!==money17(amount)||money17(amount+deposit)!==money17(invoice.amount)){
     return toast('ตรวจสอบสาขา หลักฐาน และยอดรับชำระให้ตรงยอดค้างชำระ');
   }
+  if(amount>0&&!requirePaymentShift(branch))return;
   let allocation;
   try{allocation=invoiceSaleLines(invoice,branch,i=>serialList(val16('invoiceSerial-'+i)))}
   catch(error){return toast(error.message)}
@@ -4072,10 +4088,18 @@ window.addEventListener('storage',event=>{
 const posBeforeBranchOperations=pos;
 pos=function(){
   const html=posBeforeBranchOperations(),branch=activeBranch17();
-  if(!branch)return html;
-  const open=branchIsOpen(branch);
-  return '<div class="panel row between pos-branch-strip"><div>'+esc(branch)+' · '+operationsStatus(open)+'</div>'+
-    (canOperateBranch(branch)?btn24(t17('จัดการสาขา','Manage branch'),"nav('branchOperations')"):'')+'</div>'+html;
+  const shift=branch?activePosShift(branch):null;
+  const ownShift=shift&&shift.openedById===currentUser()?.id;
+  const state=!posShiftsEnabled()?t17('ปิดระบบ','Disabled'):ownShift?t17('เปิดกะแล้ว','Shift open'):t17('ยังไม่เปิดกะ','No open shift');
+  const shiftButton=canAction('sell')?'<button type="button" class="secondary pos-shift-action" onclick="openPosShiftDesk()">'+
+    '<span class="pos-shift-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg></span>'+
+    t17('จัดการกะ','Manage shift')+'<small class="pos-shift-state" data-open="'+Boolean(ownShift&&posShiftsEnabled())+'">'+state+'</small></button>':'';
+  if(!branch&&!shiftButton)return html;
+  return '<div class="panel row between pos-branch-strip">'+
+    (branch?'<div>'+esc(branch)+' · '+operationsStatus(branchIsOpen(branch))+'</div>':'')+
+    '<div class="row pos-branch-actions">'+
+    (branch&&canOperateBranch(branch)?btn24(t17('จัดการสาขา','Manage branch'),"nav('branchOperations')"):'')+
+    shiftButton+'</div></div>'+html;
 };
 
 /* Stock on hand at the end of a selected minute, in the store's time zone. */
@@ -4818,6 +4842,7 @@ function writeCreditSalePayment(form,index){
   if(amount!==saleOutstanding(sale)||!Object.hasOwn(payLabels,method)||!document.getElementById('receivedCreditConfirmed')?.checked){
     return toast(t17('ระบุยอดรับชำระให้ตรงยอดค้าง','Enter the exact outstanding balance'));
   }
+  if(!requirePaymentShift(sale.branch))return;
   const details={amount,method,ref:val16('receivedCreditRef').trim(),at:now24(),by:myName()};
   if(safe24('Settle credit sale '+sale.id,()=>{
     sale.paymentState='paid';
@@ -4865,6 +4890,20 @@ function canViewPosShift(shift){
 function shiftMoney(amount){return '฿'+Number(amount).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function shiftAmount(amount,currency){return currency==='THB'?shiftMoney(amount):currency+' '+Number(amount).toFixed(2)}
 function shiftTime(at){return time18({timestamp:at})}
+function requirePaymentShift(branch){
+  if(!sameShiftStorage())return false;
+  const shift=activePosShift(branch);
+  if(!posShiftsEnabled()||(shift&&shift.openedById===currentUser()?.id))return true;
+  toast(t17('กรุณาเปิดกะของคุณที่สาขาและเครื่องขายนี้ก่อนรับชำระเงิน',
+    'Open your shift at this branch and register before accepting payment'));
+  return false;
+}
+function requireCheckoutShift(){
+  const receiving=!(saleCreditDays>0)&&(splitParts24?
+    Object.values(splitParts24).some(parts=>parts.some(part=>part.method!=='Deposit'&&part.amount>0)):
+    totals17().some(group=>group.gross>0));
+  return !receiving||requirePaymentShift(activeBranch17());
+}
 function recordShiftEntry(branch,kind,reference,method,amount,currency='THB',note=''){
   if(!posShiftsEnabled())return;
   const shift=activePosShift(branch);
@@ -4939,14 +4978,20 @@ function shiftCountForm(id=''){
     '<div class="shift-count-layout"><div class="shift-cash-context"><label>'+t17('สาขา','Branch')+
     '<input value="'+esc(branch)+'" readonly></label><label>'+t17('เลขเครื่องขาย','Register ID')+
     '<input id="shiftRegister" value="'+esc(shift?.register||currentShiftRegister())+'" maxlength="24" required '+(shift?'readonly':'')+'></label>'+
-    (shift?'<p>'+t17('เงินสดที่ควรมี','Expected cash')+' <b>'+shiftMoney(shiftBalance(shift).expected)+'</b></p>':'')+
+    (shift?'<div class="shift-count-total shift-expected"><span>'+t17('เงินสดที่ควรมี','Expected cash')+
+      '</span><output id="shiftExpected" data-amount="'+shiftBalance(shift).expected+'">'+shiftMoney(shiftBalance(shift).expected)+'</output></div>':'')+
     '<label>'+t17('วิธีกรอกยอด','Entry method')+'<select id="shiftCountMode" onchange="updateShiftCount()">'+
     '<option value="denominations">'+t17('นับตามชนิดเงิน','Count by denomination')+'</option>'+
     '<option value="amount">'+t17('ระบุยอดรวม','Enter the total')+'</option></select></label>'+
     '<label id="shiftManualLabel" hidden>'+t17('ยอดเงินสด (บาท)','Cash amount (THB)')+
     '<input id="shiftManualAmount" type="number" min="0" max="99999999.99" step=".01" value="0" disabled oninput="updateShiftCount()"></label>'+
     '<div class="shift-count-total"><span>'+t17('เงินสดที่นับได้','Cash counted')+'</span><output id="shiftCountTotal" aria-live="polite">฿0.00</output></div>'+
-    (shift?'<label>'+t17('หมายเหตุปิดกะ','Closing note')+'<input id="shiftCloseNote" maxlength="240"></label>':'')+'</div>'+
+    (shift?'<div class="shift-count-total shift-variance"><span>'+t17('ส่วนต่างเงินสด','Cash variance')+
+      '</span><output id="shiftCountVariance">—</output></div><label>'+
+      t17('เหตุผลที่ยอดเงินสดต่างกัน','Cash variance reason')+
+      '<input id="shiftVarianceReason" maxlength="240" aria-describedby="shiftVarianceHint"></label>'+
+      '<small id="shiftVarianceHint">'+t17('ต้องกรอกเมื่อยอดเงินสดต่างกัน','Required when cash differs')+'</small>'+
+      '<label>'+t17('หมายเหตุปิดกะ (ถ้ามี)','Closing note (optional)')+'<input id="shiftCloseNote" maxlength="240"></label>':'')+'</div>'+
     '<div id="shiftDenominationPanel"><h3>'+countTitle+'</h3>'+table24([
       t17('ชนิดเงิน','Denomination'),t17('จำนวน','Count'),t17('รวม','Total')],shiftDenominations.map((value,i)=>[
         (value>=20?t17('ธนบัตร','Note'):t17('เหรียญ','Coin'))+' '+value+' '+t17('บาท','THB'),
@@ -4954,6 +4999,7 @@ function shiftCountForm(id=''){
         '" data-shift-count value="0" oninput="updateShiftCount()">',
         '<span data-shift-subtotal>'+shiftMoney(0)+'</span>']))+'</div></div>'+
     '<button class="primary" type="submit">'+t17(shift?'ยืนยันปิดกะ':'ยืนยันเปิดกะ',shift?'Confirm close':'Confirm open')+'</button></form>');
+  updateShiftCount();
 }
 function shiftCountValues(){
   const form=document.getElementById('shiftCountForm');
@@ -4976,6 +5022,13 @@ function updateShiftCount(){
     cell.textContent=shiftMoney((values.counts[i]||0)*shiftDenominations[i]);
   });
   document.getElementById('shiftCountTotal').textContent=values.valid?shiftMoney(values.amount):'—';
+  const reason=document.getElementById('shiftVarianceReason');
+  if(reason){
+    const expected=Number(document.getElementById('shiftExpected').dataset.amount);
+    const variance=values.valid?money17(values.amount-expected):0;
+    document.getElementById('shiftCountVariance').textContent=values.valid?shiftMoney(variance):'—';
+    reason.required=variance!==0;
+  }
 }
 function saveShiftCount(event){
   event.preventDefault();
@@ -4988,8 +5041,13 @@ function saveShiftCount(event){
   if(form.dataset.shift){
     if(!canViewPosShift(shift)||shift.closedAt)return;
     const {expected}=shiftBalance(shift);
+    const variance=money17(counted.amount-expected),reason=val16('shiftVarianceReason').trim();
+    if(variance!==0&&!reason){
+      document.getElementById('shiftVarianceReason').focus();
+      return toast(t17('กรอกเหตุผลที่ยอดเงินสดต่างกัน','Enter a reason for the cash variance'));
+    }
     if(safe24('Close POS shift '+shift.id,()=>Object.assign(shift,{closedAt:now24(),closedBy:myName(),
-      closing:counted,expected,variance:money17(counted.amount-expected),note:val16('shiftCloseNote').trim()}))){
+      closing:counted,expected,variance,varianceReason:variance!==0?reason:'',note:val16('shiftCloseNote').trim()}))){
       closeModal();
       render();
       showPosShiftReport(shift.id);
@@ -5093,13 +5151,13 @@ function downloadPosShiftExcel(shifts){
   const book=XLSX.utils.book_new();
   appendExcelSheet(book,t17('สรุปกะ','Shifts'),
     ['เลขกะ','สาขา','เครื่องขาย','เวลาเปิด (ไทย)','ผู้เปิด','เวลาปิด (ไทย)','ผู้ปิด','เงินสดเปิดกะ (บาท)',
-      'เงินสดเข้า–ออกสุทธิ (บาท)','เงินสดที่ควรมี (บาท)','เงินสดนับได้ตอนปิด (บาท)','ส่วนต่างตอนปิด (บาท)','หมายเหตุ'],
+      'เงินสดเข้า–ออกสุทธิ (บาท)','เงินสดที่ควรมี (บาท)','เงินสดนับได้ตอนปิด (บาท)','ส่วนต่างตอนปิด (บาท)','เหตุผลที่ยอดเงินสดต่างกัน','หมายเหตุ'],
     accessible.map(shift=>{
       const balance=shiftBalance(shift);
       return [shift.id,shift.branch,shift.register,shiftTime(shift.openedAt),shift.openedBy,
         shift.closedAt?shiftTime(shift.closedAt):'',shift.closedBy||'',shift.opening.amount,balance.cashChange,
-        shift.expected??balance.expected,shift.closing?.amount??null,shift.variance??null,shift.note||''];
-    }),[29,22,14,24,26,24,26,22,28,24,32,24,42]);
+        shift.expected??balance.expected,shift.closing?.amount??null,shift.variance??null,shift.varianceReason||'',shift.note||''];
+    }),[29,22,14,24,26,24,26,22,28,24,32,24,42,42]);
   appendExcelSheet(book,t17('แยกช่องทางชำระ','Payment methods'),
     ['เลขกะ','สาขา','เครื่องขาย','ช่องทาง','สกุลเงิน','รับ','คืนเงิน','ยอดสุทธิ'],
     accessible.flatMap(shift=>shiftPaymentsByMethod(shift).map(row=>[shift.id,shift.branch,shift.register,row.method,
@@ -5130,6 +5188,7 @@ function showPosShiftReport(id){
       docPair21(t17('เปิดกะ','Opened'),shiftTime(shift.openedAt)+' · '+shift.openedBy)+
       docPair21(t17('ปิดกะ','Closed'),shift.closedAt?shiftTime(shift.closedAt)+' · '+shift.closedBy:'—')+
       docPair21(t17('จำนวนบิลขาย','Sales count'),new Set(entries.filter(row=>row.kind==='sale').map(row=>row.reference)).size)+
+      (shift.varianceReason?docPair21(t17('เหตุผลที่ยอดเงินสดต่างกัน','Cash variance reason'),shift.varianceReason):'')+
       (shift.note?docPair21(t17('หมายเหตุ','Note'),shift.note):'')+'</div><div>'+
       totals.map(([label,value])=>docPair21(label,value)).join('')+'</div></div>';
   const counted=shift.opening.denominations||shift.closing?.denominations?paperTable([
