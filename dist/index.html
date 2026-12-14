@@ -571,41 +571,30 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 .header-mascot>summary::-webkit-details-marker{display:none}
 .header-mascot>summary:hover,.header-mascot[open]>summary{background:#edf2fa}
 .header-mascot>summary:focus-visible{outline:2px solid #5274a4;outline-offset:2px}
-.header-mascot-travel{position:absolute;inset:0 34px 0 8px;pointer-events:none}
-.header-cat{position:absolute;top:13px;left:0;width:25px;height:18px;color:#656c83}
-.header-cat-body{position:absolute;left:5px;top:7px;width:13px;height:7px;border-radius:55% 49% 32% 36%;background:currentColor}
-.header-cat-head{position:absolute;left:15px;top:4px;width:8px;height:8px;border-radius:43% 51% 52% 42%;background:currentColor}
-.header-cat-head::before,.header-cat-head::after{content:"";position:absolute;top:-3px;width:3px;height:5px;background:currentColor;clip-path:polygon(0 0,100% 64%,100% 100%,0 100%)}
-.header-cat-head::before{left:0}
-.header-cat-head::after{right:1px;transform:scaleX(-1)}
-.header-cat-tail{position:absolute;top:3px;left:0;width:8px;height:8px;border:2px solid currentColor;border-top:0;border-right:0;border-radius:0 0 0 75%;transform-origin:right bottom}
-.header-cat-paws::before,.header-cat-paws::after{content:"";position:absolute;top:11px;width:3px;height:6px;border-radius:2px;background:currentColor;transform-origin:center 1px}
-.header-cat-paws::before{left:7px}
-.header-cat-paws::after{left:15px}
-[data-character="dog"] .header-cat{color:#a77656}
-[data-character="dog"] .header-cat-head::before{top:0;left:0;width:4px;height:7px;border-radius:2px;clip-path:none;background:#7e543e;z-index:1}
-[data-character="dog"] .header-cat-head::after{top:4px;right:-2px;width:6px;height:4px;border-radius:3px;clip-path:none;transform:none}
-[data-character="dog"] .header-cat-tail{top:2px;left:2px;width:6px}
-[data-character="slime"] .header-cat-body{left:2px;top:4px;width:22px;height:13px;border-radius:65% 65% 42% 42%;background:#80c8b2;box-shadow:inset 0 -2px #63ad97}
-[data-character="slime"] .header-cat-body::after{content:"";position:absolute;top:6px;left:7px;width:2px;height:2px;border-radius:50%;background:#234c45;box-shadow:6px 0 #234c45}
-[data-character="slime"] :is(.header-cat-head,.header-cat-tail,.header-cat-paws){display:none}
+.header-mascot-travel{position:absolute;inset:0 38px 0 6px;pointer-events:none}
+/* Original 24 × 14 px sprites, four frames per character. */
+.header-cat{position:absolute;top:10px;left:0;width:36px;height:21px}
+.header-cat::before,.header-mascot-options [data-character-choice]::before{
+  content:"";display:block;width:36px;height:21px;background-image:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAqCAYAAABMW14yAAADnUlEQVR42u1aMWjbQBR9UhUIzdAMHRroWFw65QLtWgKGCjx5CF1CxmCTpUsKNsGTC/GQpZlsOqZeSodMBgUCoRBaaMDKFBq6NdAMGewhJRDKdSinnuW7+E6WHZ2rv0Q53f33/tPX3ffpgIQaIS4lxKWD2kznbydZoMO1Mpg/Qlx6uFY26gGr8LfHKZBugN3uNlrLMyDEpa3lGXS727FmaRL42+MSiPVh/QcF2lqeCf4PX8vGm8jfHqdAx6dXSlMD709kIgxT+TthgPnMdCwAObjU9z2Ltfm+Z5Xh0k1cBfdlY3nLNS+DNv5aJpBp/K0wuc1ndzCfmUaueYlhAHLNS/AB6AjA29xqRdi+sFjq828i/543gD3lVgZQBWkf1P5dr3I3miVhf9/3rBz0gvj1oYu7L+8N7Gcif1sIIMmemwCiWDg75lYrwozhyS8sloTZbyp/ZxDAz3fVPkC+TQTAhLgpU3Nw6ebpBuYz09LX9Pj0CsevN1D++rtnrI5ASedv3bRYsfk0DMACYFVBVIEYDpsKrNmFYCzttKlsrlf1O2r+Khxl8Sk5p502VSnpCHEp65/EX6UijqrxxfHDLFIsuoNM2KfhOZq0r5RaapNr1v8SqGy6ibLAx2nOpAvE/K7sros75EHjxNHl70yyQIS4dGV3He6D+wAA7/yir0+AmweNijEMf2tYgJ38FkYpEI+jg8H7Zn538ltBHPx1HBhR+dsqAO+/1AIQUQat7K5Dt6QLC+SdXwQPk3+wPE6UspEXhX1wKe5NyTN2zPztSRSIcQ9b/cV1z19RMunGMCx/RxegjmsU96aAWxJIda7+fPRjpAVDXPydSRTI9z0Lb0Ajj1WwuPg7kyrQKOv7OPlbumXnbQaeWmqppZZarJbY+Vq0Bpm0vqjyd5IoECEuLWT7TyU0EG2/Jsn8naQKdHL2HU8ePhJix7EBmBT+9jAAuuWrymdAQlz6/PGS8F4hW0IhW0IcnxKTwt8el0CyrFO1xn4NxcpsgCPDMI2/EwZo7NciA7QPaqhXOyhkS32vs+97VgOg7J7MjyxIdoKtWJmVHks0kb92EDIA9nSBwedkdDOJ+R50aMpE/tY4BVLF4MWoVzuBoCoLpGn8HVEpxl41VQBV4iI/9WpH6ptNDTq+TePvjFsgXqSTs7+L4dvG0577rwpHAIBP3z4OVZ+bwN9SqRZGJRBf9o3ibOio+adnQzX9p2dDE7A/k54NTa3H/gDkNqZYc2zAwQAAAABJRU5ErkJggg==");
+  background-size:144px 63px;background-repeat:no-repeat;image-rendering:pixelated;
+  background-position:0 var(--mascot-row,0px)
+}
+[data-character="slime"],[data-character-choice="slime"]{--mascot-row:-21px}
+[data-character="dog"],[data-character-choice="dog"]{--mascot-row:-42px}
+.header-mascot-options [data-character-choice]{display:flex;align-items:center;gap:6px}
 .header-mascot-options{position:absolute;z-index:2;inset-block-start:calc(100% + 4px);inset-inline-start:0;width:max-content;min-width:138px;display:grid;gap:3px;padding:6px;background:#fff;border:1px solid #dce5ef;border-radius:12px;box-shadow:0 8px 24px #24365124}
 .header-mascot-options button{width:100%;min-height:38px;padding:5px 9px;text-align:start;background:transparent;color:#33445d;border:0;border-radius:7px;box-shadow:none}
 .header-mascot-options button:hover,.header-mascot-options button[aria-pressed="true"]{background:#eaf0fb}
 @media(prefers-reduced-motion:no-preference){
   .header-mascot-travel{animation:mascot-travel 10s linear infinite alternate}
   .header-cat{animation:mascot-facing 20s steps(1,end) infinite}
-  .header-cat-paws::before,.header-cat-paws::after{animation:mascot-step .36s ease-in-out infinite alternate}
-  .header-cat-paws::after{animation-direction:alternate-reverse}
-  [data-character="slime"] .header-cat-body{animation:mascot-bounce .55s ease-in-out infinite alternate}
-  .header-mascot:is(:hover,:has(summary:focus-visible),[open],[data-paused="true"]) :is(.header-mascot-travel,.header-cat,.header-cat-body),
-  .header-mascot:is(:hover,:has(summary:focus-visible),[open],[data-paused="true"]) .header-cat-paws::before,
-  .header-mascot:is(:hover,:has(summary:focus-visible),[open],[data-paused="true"]) .header-cat-paws::after{animation-play-state:paused}
+  .header-cat::before{animation:mascot-frames .56s steps(4,end) infinite}
+  .header-mascot:is(:hover,:has(summary:focus-visible),[open],[data-paused="true"]) :is(.header-mascot-travel,.header-cat),
+  .header-mascot:is(:hover,:has(summary:focus-visible),[open],[data-paused="true"]) .header-cat::before{animation-play-state:paused}
 }
 @keyframes mascot-travel{to{transform:translateX(100%)}}
 @keyframes mascot-facing{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
-@keyframes mascot-step{from{transform:rotate(-32deg)}to{transform:rotate(32deg)}}
-@keyframes mascot-bounce{to{transform:translateY(-4px) scale(.91,1.06)}}
+@keyframes mascot-frames{to{background-position:-144px var(--mascot-row,0px)}}
 @media(max-width:720px){
   .header-mascot{order:3;flex-basis:100%;margin-inline:0}
   .header-mascot>summary{min-height:32px}
@@ -613,7 +602,7 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 }
 @media print{.header-mascot{display:none}}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><details class="header-mascot" id="headerMascot" data-character="cat">
-  <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"><span class="header-cat-tail"></span><span class="header-cat-body"></span><span class="header-cat-head"></span><span class="header-cat-paws"></span></span></span></summary>
+  <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"></span></span></summary>
   <div class="header-mascot-options">
     <button type="button" data-character-choice="cat" aria-pressed="true">แมว / Cat</button>
     <button type="button" data-character-choice="slime" aria-pressed="false">Slime</button>
