@@ -530,6 +530,10 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   #shiftDenominationPanel input{width:min(100%,88px)}
   #shiftDenominationPanel td:nth-child(3){font-variant-numeric:tabular-nums;white-space:nowrap}
 }
+@media screen{
+  #app .warehouse-sections{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;margin:0 0 16px;padding:10px}
+  #app .warehouse-sections button{flex:0 0 auto;min-height:42px;white-space:nowrap;font-weight:650;text-align:center}
+}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><div class="row"><div id="textSizeControls" role="group"><button id="textSmaller" type="button" onclick="setTextSize(uiTextSize-1)">A−</button><button id="textBigger" type="button" onclick="setTextSize(uiTextSize+1)">A+</button></div><div class="row" id="userBar"></div></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
 const A='13Store',B='DroneInno', companies=[A,B], supplier={[A]:'Azure',[B]:'BigCam'}, fmt=n=>{let c='THB';try{c=JSON.parse(localStorage.getItem('dji13-demo-smartpos-system-v1')||'{}').currency||'THB'}catch{}return (c==='THB'?'฿':c+' ')+Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}, esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), date=()=>new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}), badge=c=>'<span class="badge '+(c===B?'green':'')+'">'+c+'</span>';
 const seed=[['D001','DJI Mini 4 Pro','Drone',25900,21800,5,4],['D002','DJI Air 3S','Drone',37900,32500,3,2],['D003','DJI Avata 2','Drone',19900,16500,0,5],['C001','Osmo Pocket 3','Camera',17900,14500,7,3],['C002','Osmo Action 5 Pro','Camera',12900,10000,5,6],['M001','DJI Mic 2','Audio',11900,9100,4,8],['M002','DJI Mic Mini','Audio',5490,4100,0,9],['X001','DJI ND Filter Set','Accessory',1890,1200,12,5],['X002','Intelligent Flight Battery','Accessory',3490,2600,10,7]];
@@ -2298,7 +2302,65 @@ function warehouseStockFilters(products){
 function updateWarehouseStock(){
   document.getElementById('warehouseStockResults').innerHTML=warehouseStockResults();
 }
-function warehousePage24(){let ps=db.stock.filter(scope24);return heading('Warehouse controls','ควบคุมคลัง · ตรวจนับ · ล็อก · แยกสถานะ · ประวัติ')+box24('สินค้าคงเหลือ / Stock balance', (right24('stockAdjust')?btn24('ปรับยอดรายสินค้า','adjustForm24()'):'')+' '+(right24('stockReserve')?btn24('ล็อกสินค้า','lockForm24()'):'')+' '+(right24('stockStatus')?btn24('แยกสถานะสินค้า','bucketForm24()'):'')+warehouseStockFilters(ps))+box24('ล็อกสต็อก / Reservations',table24(['SKU','ลูกค้า/อ้างอิง','จำนวน','สถานะ',''],db.stockLocks.filter(scope24).map((l)=>[esc(l.sku),esc(l.ref),l.qty,l.active?'Active':'Released',l.active&&right24('stockReserve')?btn24('ปลดล็อก','releaseLock24('+db.stockLocks.indexOf(l)+')'):'—'])))+box24('สต็อกแยกสถานะ / Non-sellable stock',table24(['SKU','บริษัท','สาขา','สถานะ','จำนวน',''],db.stockBuckets.filter(x=>scope24(x)&&x.qty>0).map(x=>[esc(x.sku),esc(x.company),esc(x.branch),esc(x.status),x.qty,right24('stockStatus')?btn24('คืนพร้อมขาย','restoreBucket24('+db.stockBuckets.indexOf(x)+')'):'—'])))+box24('Stock Card / Serial History',field24('ค้นหา SKU หรือ SN/IMEI','stockHistorySearch24','text','',false)+btn24('ค้นหา','historySearch24()')+'<div id="stockHistory24">'+historyHTML24('')+'</div>')+box24('Stock aging (อายุจากประวัติรับเข้าที่บันทึกได้)',table24(['SKU','สาขา','รับล่าสุด','อายุวัน'],ps.map(p=>{let ev=db.stockEvents.filter(e=>e.stockId===p.id&&e.delta>0).at(-1);return [esc(p.sku),esc(p.branch),ev?esc(ev.at.slice(0,10)):'—',ev?Math.max(0,Math.floor((Date.now()-Date.parse(ev.at))/86400000)):'—']})))}
+let warehouseSection='balance';
+function warehouseSections(){
+  return [
+    ['balance',['สินค้าคงเหลือ','Stock balance'],warehouseBalanceSection],
+    ...(canCountStock()||canApproveCount()?[['counts',['ตรวจนับสต็อก','Stock counts'],warehouseCountSection]]:[]),
+    ['locks',['ล็อกสต็อก','Stock locks'],warehouseLocksSection],
+    ['status',['สต็อกแยกสถานะ','Non-sellable stock'],warehouseStatusSection],
+    ['history',['ประวัติสต็อก / SN','Stock / serial history'],warehouseHistorySection],
+    ['aging',['อายุสต็อก','Stock aging'],warehouseAgingSection],
+  ];
+}
+function selectWarehouseSection(section){
+  if(page!=='warehouseOps'||!allowed('warehouseOps')||!warehouseSections().some(([id])=>id===section))return;
+  warehouseSection=section;
+  render();
+  document.getElementById('warehouse-section-'+section)?.focus({preventScroll:true});
+}
+function warehousePage24(){
+  const sections=warehouseSections();
+  const active=sections.find(([id])=>id===warehouseSection)||sections[0];
+  return heading(t17('ควบคุมคลัง','Warehouse Controls'),'')+
+    '<nav class="panel warehouse-sections" aria-label="'+t17('เมนูควบคุมคลัง','Warehouse sections')+'">'+
+    sections.map(([id,label])=>'<button type="button" id="warehouse-section-'+id+'" class="'+
+      (id===active[0]?'primary':'secondary')+'" '+(id===active[0]?'aria-current="page" ':'')+
+      'onclick="selectWarehouseSection(&quot;'+id+'&quot;)">'+t17(...label)+'</button>').join('')+
+    '</nav>'+active[2]();
+}
+function warehouseBalanceSection(){
+  return box24(t17('สินค้าคงเหลือ','Stock balance'),
+    (right24('stockAdjust')?btn24(t17('ปรับยอดรายสินค้า','Adjust stock'),'adjustForm24()'):'')+
+    warehouseStockFilters(db.stock.filter(scope24)));
+}
+function warehouseLocksSection(){
+  return box24(t17('ล็อกสต็อก','Stock locks'),
+    (right24('stockReserve')?btn24(t17('ล็อกสินค้า','Lock stock'),'lockForm24()','primary'):'')+
+    table24(['SKU','ลูกค้า/อ้างอิง','จำนวน','สถานะ',''],db.stockLocks.filter(scope24).map(lock=>[
+      esc(lock.sku),esc(lock.ref),lock.qty,lock.active?'Active':'Released',
+      lock.active&&right24('stockReserve')?btn24('ปลดล็อก','releaseLock24('+db.stockLocks.indexOf(lock)+')'):'—'])));
+}
+function warehouseStatusSection(){
+  return box24(t17('สต็อกแยกสถานะ','Non-sellable stock'),
+    (right24('stockStatus')?btn24(t17('แยกสถานะสินค้า','Set stock status'),'bucketForm24()','primary'):'')+
+    table24(['SKU','บริษัท','สาขา','สถานะ','จำนวน',''],db.stockBuckets.filter(row=>scope24(row)&&row.qty>0).map(row=>[
+      esc(row.sku),esc(row.company),esc(row.branch),esc(row.status),row.qty,
+      right24('stockStatus')?btn24('คืนพร้อมขาย','restoreBucket24('+db.stockBuckets.indexOf(row)+')'):'—'])));
+}
+function warehouseHistorySection(){
+  return box24(t17('ประวัติสต็อก / SN','Stock / serial history'),
+    field24('ค้นหา SKU หรือ SN/IMEI','stockHistorySearch24','text','',false)+btn24('ค้นหา','historySearch24()')+
+    '<div id="stockHistory24">'+historyHTML24('')+'</div>');
+}
+function warehouseAgingSection(){
+  return box24(t17('อายุสต็อก (จากประวัติรับเข้าที่บันทึกได้)','Stock aging (based on recorded receipts)'),
+    table24(['SKU','สาขา','รับล่าสุด','อายุวัน'],db.stock.filter(scope24).map(product=>{
+      const event=db.stockEvents.filter(row=>row.stockId===product.id&&row.delta>0).at(-1);
+      return [esc(product.sku),esc(product.branch),event?esc(event.at.slice(0,10)):'—',
+        event?Math.max(0,Math.floor((Date.now()-Date.parse(event.at))/86400000)):'—'];
+    })));
+}
 function historyHTML24(q){q=q.toUpperCase().trim();return table24(['เวลา','SKU','บริษัท/สาขา','จำนวน','เหตุการณ์','SN/IMEI','ผู้ทำ'],db.stockEvents.filter(e=>scope24(e)&&(!q||(e.sku+' '+e.serials.join(' ')).toUpperCase().includes(q))).slice(-300).reverse().map(e=>[esc(e.at),esc(e.sku),esc(e.company+' / '+e.branch),e.delta,esc(e.reason),esc(e.serials.join(', ')),esc(e.user)]))}
 function historySearch24(){let el=document.getElementById('stockHistory24');if(el)el.innerHTML=historyHTML24(val16('stockHistorySearch24'))}
 function pickStock24(title,extra,submit){form24(title,select24('SKU / บริษัท / สาขา','whSKU24',optionsStock24())+extra,submit)}
@@ -2901,10 +2963,7 @@ const canCountStock=()=>right24('warehouseOps')&&(right24('stockCount')||right24
 const canApproveCount=()=>right24('warehouseOps')&&right24('approveOps')&&right24('stockAdjust');
 const countScope=p=>JSON.stringify([p.company,p.branch]);
 const countStatus={draft:'ฉบับร่าง',review:'รอตรวจสอบ',posted:'ปรับยอดแล้ว',cancelled:'ยกเลิก'};
-const warehouseBeforeCounts=warehousePage24;
-warehousePage24=function(){
-  const base=warehouseBeforeCounts();
-  if(!canCountStock()&&!canApproveCount())return base;
+function warehouseCountSection(){
   const rows=db.stockCounts.map((count,index)=>({count,index})).filter(({count})=>scope24(count)).reverse();
   const body=(canCountStock()?btn24('เปิดรอบตรวจนับ','openStockCount()','primary'):'')+
     (rows.length?table24(['เลขรอบ','บริษัท / สาขา','สถานะ','นับแล้ว','ผู้เปิดรอบ',''],rows.map(({count,index})=>[
@@ -2912,9 +2971,8 @@ warehousePage24=function(){
       count.lines.filter(line=>line.actual!==null).length+' / '+count.lines.length,
       esc(count.createdBy),btn24('เปิดรายละเอียด','showStockCount('+index+')')
     ])):'<p>ยังไม่มีรอบตรวจนับ</p>');
-  const insertAt=base.indexOf('<div class="panel"');
-  return base.slice(0,insertAt)+box24('รอบตรวจนับสต๊อก',body)+base.slice(insertAt);
-};
+  return box24(t17('รอบตรวจนับสต๊อก','Stock count sessions'),body);
+}
 
 function openStockCount(){
   if(!canCountStock())return;
@@ -5493,8 +5551,8 @@ const viewBackStack=[];
 let lastWorkspaceView=null,restoringWorkspaceView=false;
 function workspaceView(){
   const account=currentUser()?.id;
-  return {account,page,docTab:docTab16,adminTab:adminTab18,
-    key:JSON.stringify([account,page,page==='docs'?docTab16:page==='admin'?adminTab18:null])};
+  return {account,page,docTab:docTab16,adminTab:adminTab18,warehouseSection,
+    key:JSON.stringify([account,page,page==='docs'?docTab16:page==='admin'?adminTab18:page==='warehouseOps'?warehouseSection:null])};
 }
 function previousWorkspaceView(){
   while(viewBackStack.length){
@@ -5514,6 +5572,7 @@ function goBackWorkspace(){
   try{
     if(previous.page==='docs')docTab16=previous.docTab;
     if(previous.page==='admin')adminTab18=previous.adminTab;
+    if(previous.page==='warehouseOps')warehouseSection=previous.warehouseSection;
     nav(previous.page);
     window.scrollTo(0,previous.scroll);
   }finally{restoringWorkspaceView=false}
