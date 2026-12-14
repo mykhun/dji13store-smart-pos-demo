@@ -487,6 +487,14 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .checkout-finish{grid-template-columns:minmax(0,1fr)}
   .checkout-new-sale{flex-direction:row}
 }
+@media screen{
+  .stock-demand-control{margin:10px 0}
+  .stock-demand-control label{display:inline-flex;gap:8px;align-items:center;min-height:40px;margin:0;padding:4px 12px;
+    background:#edf6f2;color:#20594e;border:1px solid #d6eae2;border-radius:10px}
+  .stock-demand-control input{width:18px;height:18px;margin:0;accent-color:#087c70}
+  .stock-demand-hint{margin:6px 0 12px}
+  .stock-demand-shortage{color:#95440d;background:#fff1dd;padding:2px 8px;border-radius:6px}
+}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><div class="row"><div id="textSizeControls" role="group"><button id="textSmaller" type="button" onclick="setTextSize(uiTextSize-1)">A−</button><button id="textBigger" type="button" onclick="setTextSize(uiTextSize+1)">A+</button></div><div class="row" id="userBar"></div></div></header><section id="app"></section></main><dialog id="modal"></dialog><div id="toast"></div><script>
 const A='13Store',B='DroneInno', companies=[A,B], supplier={[A]:'Azure',[B]:'BigCam'}, fmt=n=>{let c='THB';try{c=JSON.parse(localStorage.getItem('dji13-demo-smartpos-system-v1')||'{}').currency||'THB'}catch{}return (c==='THB'?'฿':c+' ')+Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})}, esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), date=()=>new Date().toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}), badge=c=>'<span class="badge '+(c===B?'green':'')+'">'+c+'</span>';
 const seed=[['D001','DJI Mini 4 Pro','Drone',25900,21800,5,4],['D002','DJI Air 3S','Drone',37900,32500,3,2],['D003','DJI Avata 2','Drone',19900,16500,0,5],['C001','Osmo Pocket 3','Camera',17900,14500,7,3],['C002','Osmo Action 5 Pro','Camera',12900,10000,5,6],['M001','DJI Mic 2','Audio',11900,9100,4,8],['M002','DJI Mic Mini','Audio',5490,4100,0,9],['X001','DJI ND Filter Set','Accessory',1890,1200,12,5],['X002','Intelligent Flight Battery','Accessory',3490,2600,10,7]];
@@ -1316,6 +1324,108 @@ function posCompanyAllowed(company,salesChannel=channel,businessUnit=''){
     (user.role==='admin'||!user.company24||user.company24==='All'||user.company24===company)&&
     ((salesChannel!=='Enterprise'&&businessUnit!=='Enterprise')||company===A);
 }
+const stockDemandViewKey='dji13-demo-stock-demand-view';
+let stockDemandVisible=false;
+try{stockDemandVisible=localStorage.getItem(stockDemandViewKey)==='true'}catch{}
+function setStockDemandView(enabled,fromPos){
+  stockDemandVisible=enabled;
+  try{localStorage.setItem(stockDemandViewKey,String(enabled))}catch{}
+  if(fromPos)refreshPosStockReport();
+  else skuFilter25(reportQuery17,true);
+}
+function stockDemandToggle(fromPos){
+  return '<div class="stock-demand-control"><label><input type="checkbox" role="switch" '+
+    (stockDemandVisible?'checked':'')+' onchange="setStockDemandView(this.checked,'+fromPos+')">'+
+    t17('แสดงยอดติดจองและค้างส่ง','Show reservations and pending deliveries')+'</label></div>';
+}
+function stockDemandHeaders(){
+  return stockDemandVisible?[t17('ติดจอง','On reservation'),t17('ค้างส่ง','Pending delivery'),
+    t17('ต้องสั่งเพิ่ม','To order')]:[];
+}
+function stockDemandHint(){
+  return '<p class="muted stock-demand-hint">'+t17(
+    'ค้างส่งอิงใบเสนอราคาที่ยังส่งไม่ครบและระบุบริษัทกับสาขาแล้ว ยอดต้องสั่งเพิ่มหักสต็อกที่พร้อมใช้และยอดจากบิลขายที่ตัดสต็อกแล้ว ไม่นำใบสั่งซื้อรอรับมาหัก',
+    'Pending delivery uses undelivered quote quantities assigned to a company and branch. To order accounts for usable stock and already-posted sales. Open purchase orders are excluded.')+'</p>';
+}
+function stockDemandIndex(){
+  if(!stockDemandVisible)return null;
+  const products=new Map(db.stock.map(item=>[stockDemandKey(item),item]));
+  const byProduct=new Map();
+  const demandFor=item=>{
+    if(!byProduct.has(item.id))byProduct.set(item.id,{reserved:0,pending:0,required:0,refs:new Map()});
+    return byProduct.get(item.id);
+  };
+  const addRequirement=(demand,qty,refs)=>{
+    if(!qty)return;
+    demand.required+=qty;
+    const allocation={remaining:qty};
+    for(const ref of refs.filter(Boolean))demand.refs.set(ref,allocation);
+  };
+  for(const reservation of db.reservations){
+    if((reservation.status||'จองแล้ว')!=='จองแล้ว'||!(Number(reservation.qty)>0))continue;
+    let product=products.get(stockDemandKey(reservation));
+    if(!product&&!reservation.sku){
+      const matches=db.stock.filter(item=>item.company===reservation.company&&item.branch===reservation.branch&&item.name===reservation.product);
+      if(matches.length===1)product=matches[0];
+    }
+    if(!product)continue;
+    const demand=demandFor(product),qty=Number(reservation.qty);
+    demand.reserved+=qty;
+    addRequirement(demand,qty,[reservation.id]);
+  }
+  for(const quote of db.quotes){
+    if(quote.voided||quote.cancelled||['cancelled','voided','ยกเลิก'].includes(quote.status))continue;
+    const linkedInvoices=invoicesForQuote(quote);
+    const posted=new Set(linkedInvoices.flatMap(invoiceSales).filter(sale=>!sale.voided));
+    const sold=new Map();
+    for(const sale of posted){
+      for(const line of sale.lines||[]){
+        if(line.service)continue;
+        const key=stockDemandKey({...line,company:sale.company,branch:sale.branch});
+        sold.set(key,(sold.get(key)||0)+(Number(line.qty)||0));
+      }
+    }
+    const quoteItems=new Map();
+    for(const [index,line] of (quote.lines||[]).entries()){
+      if(line.service)continue;
+      const exact=line.id&&find(line.id);
+      const product=exact||products.get(stockDemandKey({...line,company:line.company||quote.company,branch:line.branch||quote.branch}));
+      const qty=Number(line.qty);
+      if(!product||!(qty>0))continue;
+      const values=quoteItems.get(product)||{qty:0,fulfilled:0};
+      values.qty+=qty;
+      values.fulfilled+=Math.min(qty,Math.max(0,Number(quote.fulfilled?.[index])||0));
+      quoteItems.set(product,values);
+    }
+    for(const [product,{qty,fulfilled}] of quoteItems){
+      const demand=demandFor(product);
+      demand.pending+=Math.max(0,qty-fulfilled);
+      const required=Math.max(0,qty-Math.max(fulfilled,sold.get(stockDemandKey(product))||0));
+      addRequirement(demand,required,[quote.id,quote.root28,...linkedInvoices.map(invoice=>invoice.id)]);
+    }
+  }
+  for(const lock of db.stockLocks){
+    const demand=byProduct.get(lock.stockId);
+    const allocation=demand?.refs.get(lock.ref);
+    if(!lock.active||!allocation)continue;
+    const coverage=Math.min(allocation.remaining,Math.max(0,Number(lock.qty)||0));
+    allocation.remaining-=coverage;
+    demand.covered=(demand.covered||0)+coverage;
+  }
+  return byProduct;
+}
+function stockDemandKey(row){
+  return JSON.stringify([normalized(String(row.sku||'')),row.company,row.branch]);
+}
+function stockDemandCells(items,demandIndex){
+  if(!demandIndex)return [];
+  const values=items.map(item=>{
+    const d=demandIndex.get(item.id);
+    return d?[d.reserved,d.pending,Math.max(0,d.required-available25(item)-(d.covered||0))]:[0,0,0];
+  });
+  const [reserved,pending,toOrder]=[0,1,2].map(index=>sum(values.map(row=>row[index])));
+  return [reserved,pending,toOrder?'<strong class="stock-demand-shortage">'+toOrder+'</strong>':0];
+}
 function openPosStockReport(){
   if(page!=='pos'||(!canAction('sell')&&!allowed('stockReport')))return;
   const sellingBranch=activeBranch17(),defaultBU=center||(channel==='Enterprise'?'Enterprise':'');
@@ -1333,7 +1443,7 @@ function openPosStockReport(){
     '<input id="posStockSearch" type="search" oninput="refreshPosStockReport()"></label></div>'+
     '<small>'+t17('สต็อกแสดงตามบริษัทและสาขา คลังใช้ร่วมกันระหว่าง BU และ Enterprise ใช้ 13Store',
       'Stock is shared across business units, by company and branch. Enterprise uses 13Store.')+'</small></div>'+
-    '<div id="posStockResults"></div>');
+    stockDemandToggle(true)+'<div id="posStockResults"></div>');
   refreshPosStockReport();
 }
 function refreshPosStockReport(){
@@ -1344,10 +1454,13 @@ function refreshPosStockReport(){
   const bu=val16('posStockBU'),query=normalized(val16('posStockSearch'));
   const rows=db.stock.filter(item=>selectedBranches.includes(item.branch)&&selectedCompanies.includes(item.company)&&
     posCompanyAllowed(item.company,'Consumer',bu)&&matchesReceivingSearch(item,query));
-  results.innerHTML=rows.length?table24(['SKU',t17('ชื่อสินค้า','Product'),t17('สาขา','Branch'),
-    t17('บริษัท','Company'),t17('คงเหลือ','On hand'),t17('พร้อมขาย','Available')],
-    rows.map(item=>[esc(item.sku),esc(item.name),esc(item.branch),esc(item.company),item.qty,available25(item)])):
+  const demandIndex=stockDemandIndex();
+  const table=rows.length?table24(['SKU',t17('ชื่อสินค้า','Product'),t17('สาขา','Branch'),
+    t17('บริษัท','Company'),t17('คงเหลือจริง','On hand'),t17('พร้อมขาย','Available'),...stockDemandHeaders()],
+    rows.map(item=>[esc(item.sku),esc(item.name),esc(item.branch),esc(item.company),item.qty,available25(item),
+      ...stockDemandCells([item],demandIndex)])):
     '<p class="empty">'+t17('ไม่พบสต็อกตามตัวกรอง','No stock matches the filters')+'</p>';
+  results.innerHTML=(demandIndex?stockDemandHint():'')+table;
 }
 function saleLineProduct(line,branch=activeBranch17()){
   if(!line.service)return find(line.id);
@@ -2318,7 +2431,7 @@ function qty25(items){return sum(items.map(p=>p.qty))}
 function bucketQty25(items){let ids=new Set(items.map(p=>p.id));return sum(db.stockBuckets.filter(x=>ids.has(x.stockId)).map(x=>x.qty))}
 function transitQty25(items){let ids=new Set(items.map(p=>p.id));return sum(db.branchMoves.filter(m=>!m.received).flatMap(transferLines).filter(l=>ids.has(l.source)).map(l=>l.qty))}
 function matchesCatalog25(g,q){let hay=(g.sku+' '+g.name+' '+g.barcode+' '+g.items.flatMap(p=>p.serials).join(' ')).toLocaleLowerCase();return q.trim().toLocaleLowerCase().split(/\s+/).every(w=>hay.includes(w))}
-function skuDetails25(sku){if(!allowed('stock')&&!allowed('stockReport'))return;let g=catalog25().find(g=>g.sku===sku);if(!g)return;let rows=g.items.map(p=>[esc(p.company),esc(p.branch),p.qty,lockedQty24(p),available25(p),bucketQty25([p]),transitQty25([p]),currentUser()?.role==='admin'?fmt(p.cost):'—',tracked(p)?btn24('ดู SN/IMEI','openCatalogSerials(\''+esc(p.id)+'\')'):'—']);openModal('<h2>'+esc(g.sku+' · '+g.name)+'</h2><p>'+esc(g.cat)+' · '+esc(g.tracking)+' · '+fmt(g.price)+'</p><div class="grid"><div class="panel"><small>รวมคงเหลือ</small><div class="money">'+qty25(g.items)+'</div></div><div class="panel"><small>พร้อมขาย</small><div class="money">'+sum(g.items.map(available25))+'</div></div></div>'+table24(['บริษัท','สาขา','คงเหลือ','ล็อก','พร้อมขาย','แยกสถานะ','กำลังโอน','ต้นทุน/หน่วย',''],rows)+'<p class="muted">สต็อกคงเหลือรวมเฉพาะคลังที่พร้อมขายและล็อกจอง ไม่รวมแยกสถานะหรือระหว่างโอน</p>'+btn24('ปิด','closeModal()'))}
+function skuDetails25(sku){if(!allowed('stock')&&!allowed('stockReport'))return;let g=catalog25().find(g=>g.sku===sku);if(!g)return;const demandIndex=stockDemandIndex();let rows=g.items.map(p=>[esc(p.company),esc(p.branch),p.qty,lockedQty24(p),available25(p),bucketQty25([p]),transitQty25([p]),currentUser()?.role==='admin'?fmt(p.cost):'—',...stockDemandCells([p],demandIndex),tracked(p)?btn24('ดู SN/IMEI','openCatalogSerials(\''+esc(p.id)+'\')'):'—']);openModal('<h2>'+esc(g.sku+' · '+g.name)+'</h2><p>'+esc(g.cat)+' · '+esc(g.tracking)+' · '+fmt(g.price)+'</p><div class="grid"><div class="panel"><small>รวมคงเหลือ</small><div class="money">'+qty25(g.items)+'</div></div><div class="panel"><small>พร้อมขาย</small><div class="money">'+sum(g.items.map(available25))+'</div></div></div>'+table24(['บริษัท','สาขา','คงเหลือ','ล็อก','พร้อมขาย','แยกสถานะ','กำลังโอน','ต้นทุน/หน่วย',...stockDemandHeaders(),''],rows)+'<p class="muted">สต็อกคงเหลือรวมเฉพาะคลังที่พร้อมขายและล็อกจอง ไม่รวมแยกสถานะหรือระหว่างโอน</p>'+btn24('ปิด','closeModal()'))}
 function openCatalogSerials(id){
   if(find(id)&&(allowed('stock')||allowed('stockReport')))viewSerials(id);
 }
@@ -2340,8 +2453,8 @@ function saveServicePrice(event,index){
   if(safe24('Service price '+service.sku,()=>service.price=price)){closeModal();render()}
 }
 function sharedCatalogHTML25(report=false){let q=report?reportQuery17:skuQuery25,groups=catalog25().filter(g=>matchesCatalog25(g,q)&&(report||skuCategory25==='All'||g.cat===skuCategory25)),itemsFor=g=>report?g.items.filter(p=>(reportCompany17==='All'||p.company===reportCompany17)&&(reportBranch17==='All'||p.branch===reportBranch17)):g.items;groups=groups.filter(g=>itemsFor(g).length);let all=groups.flatMap(itemsFor),serviceRows=db.services.filter(s=>!q||matches20(s,q));let filter='<div class="panel row"><label>'+t17('ค้นหา SKU / ชื่อ / Barcode / SN','Search SKU / name / barcode / SN')+'<input id="skuSearch25" value="'+esc(q)+'" placeholder="DJI / D001" oninput="skuFilter25(this.value,'+report+')"></label>'+(report?'<label>'+t17('บริษัท','Company')+'<select onchange="reportCompany17=this.value;render()">'+opts(['All',...companies],reportCompany17)+'</select></label><label>'+t17('สาขา','Branch')+'<select onchange="reportBranch17=this.value;render()">'+opts(['All',...branches],reportBranch17)+'</select></label>':'<label>'+t17('ประเภทสินค้า','Category')+'<select onchange="skuCategory25=this.value;render()">'+opts(['All',...new Set(catalog25().map(g=>g.cat))],skuCategory25)+'</select></label>')+'</div>';
-return heading(report?t17('รายงานสต็อกสินค้า','Stock report'):t17('SKU Master กลาง','Shared SKU master'),t17('สินค้าใช้ร่วมกันทั้งสองบริษัท · สต็อกแยกเจ้าของและสาขา','One catalog for both companies · inventory separated by owner and branch'))+(!report?'<div class="row" style="margin-bottom:12px">'+(canAction('sku')?btn24('+ สร้าง SKU','skuForm()','primary'):'')+(canBulk20()?btn24('นำเข้า SKU หลายรายการ','bulkOpen20()'):'')+'</div>':'')+filter+'<div id="skuCatalogResults25">'+catalogResults25(groups,all,itemsFor,report,serviceRows)+'</div>'}
-function catalogResults25(groups,all,itemsFor,report,serviceRows){return '<div class="grid" style="margin-top:16px"><div class="panel"><p>SKU</p><div class="money">'+groups.length+'</div></div><div class="panel"><p>'+t17('คงเหลือรวม','Total on hand')+'</p><div class="money">'+qty25(all)+'</div></div><div class="panel"><p>'+t17('พร้อมขาย','Available')+'</p><div class="money">'+sum(all.map(available25))+'</div></div><div class="panel"><p>'+t17('ล็อก / แยกสถานะ / กำลังโอน','Reserved / non-sellable / transit')+'</p><div class="money">'+sum(all.map(lockedQty24))+' / '+bucketQty25(all)+' / '+transitQty25(all)+'</div></div></div>'+box24(t17('รายการ SKU กลาง','Shared catalog'),table24(['SKU',t17('ชื่อสินค้า','Product'),t17('ประเภท','Category'),'SN/IMEI',t17('ราคาขาย','Price'),...companies,...branches,t17('คงเหลือรวม','Total'),t17('พร้อมขาย','Available'),''],groups.map(g=>{let p=itemsFor(g);return [esc(g.sku),'<strong>'+esc(g.name)+'</strong><div class="muted">'+esc(g.barcode)+'</div>',esc(g.cat),esc(g.tracking==='None'?'—':g.tracking),fmt(g.price),...companies.map(c=>qty25(p.filter(x=>x.company===c))),...branches.map(b=>qty25(p.filter(x=>x.branch===b))),'<b>'+qty25(p)+'</b>',sum(p.map(available25)),btn24(t17('ดูแยกบริษัท/สาขา','Details'),'skuDetails25(\''+esc(g.sku)+'\')')+(!report&&canAction('sku')?' '+btn24(t17('แก้ไขข้อมูลกลาง','Edit master'),'editSku25(\''+esc(g.sku)+'\')'):'')]})))+(!report?box24('Service SKU / ไม่ตัดสต็อก',table24(['SKU',t17('ชื่อบริการ','Service'),t17('ราคาเริ่มต้น','Default price'),''],serviceRows.map(s=>[esc(s.sku),esc(s.name),fmt(s.price),canAction('sku')?btn24(t17('แก้ราคา','Edit price'),'editServicePrice('+db.services.indexOf(s)+')'):'']))):'')}
+return heading(report?t17('รายงานสต็อกสินค้า','Stock report'):t17('SKU Master กลาง','Shared SKU master'),t17('สินค้าใช้ร่วมกันทั้งสองบริษัท · สต็อกแยกเจ้าของและสาขา','One catalog for both companies · inventory separated by owner and branch'))+(!report?'<div class="row" style="margin-bottom:12px">'+(canAction('sku')?btn24('+ สร้าง SKU','skuForm()','primary'):'')+(canBulk20()?btn24('นำเข้า SKU หลายรายการ','bulkOpen20()'):'')+'</div>':'')+filter+(report?stockDemandToggle(false):'')+'<div id="skuCatalogResults25">'+catalogResults25(groups,all,itemsFor,report,serviceRows)+'</div>'}
+function catalogResults25(groups,all,itemsFor,report,serviceRows){const demandIndex=report?stockDemandIndex():null;return (demandIndex?stockDemandHint():'')+'<div class="grid" style="margin-top:16px"><div class="panel"><p>SKU</p><div class="money">'+groups.length+'</div></div><div class="panel"><p>'+t17('คงเหลือรวม','Total on hand')+'</p><div class="money">'+qty25(all)+'</div></div><div class="panel"><p>'+t17('พร้อมขาย','Available')+'</p><div class="money">'+sum(all.map(available25))+'</div></div><div class="panel"><p>'+t17('ล็อก / แยกสถานะ / กำลังโอน','Reserved / non-sellable / transit')+'</p><div class="money">'+sum(all.map(lockedQty24))+' / '+bucketQty25(all)+' / '+transitQty25(all)+'</div></div></div>'+box24(t17('รายการ SKU กลาง','Shared catalog'),table24(['SKU',t17('ชื่อสินค้า','Product'),t17('ประเภท','Category'),'SN/IMEI',t17('ราคาขาย','Price'),...companies,...branches,t17('คงเหลือจริง','On hand'),t17('พร้อมขาย','Available'),...(report?stockDemandHeaders():[]),''],groups.map(g=>{let p=itemsFor(g);return [esc(g.sku),'<strong>'+esc(g.name)+'</strong><div class="muted">'+esc(g.barcode)+'</div>',esc(g.cat),esc(g.tracking==='None'?'—':g.tracking),fmt(g.price),...companies.map(c=>qty25(p.filter(x=>x.company===c))),...branches.map(b=>qty25(p.filter(x=>x.branch===b))),'<b>'+qty25(p)+'</b>',sum(p.map(available25)),...stockDemandCells(p,demandIndex),btn24(t17('ดูแยกบริษัท/สาขา','Details'),'skuDetails25(\''+esc(g.sku)+'\')')+(!report&&canAction('sku')?' '+btn24(t17('แก้ไขข้อมูลกลาง','Edit master'),'editSku25(\''+esc(g.sku)+'\')'):'')]})))+(!report?box24('Service SKU / ไม่ตัดสต็อก',table24(['SKU',t17('ชื่อบริการ','Service'),t17('ราคาเริ่มต้น','Default price'),''],serviceRows.map(s=>[esc(s.sku),esc(s.name),fmt(s.price),canAction('sku')?btn24(t17('แก้ราคา','Edit price'),'editServicePrice('+db.services.indexOf(s)+')'):'']))):'')}
 function skuFilter25(q,report){if(report)reportQuery17=q;else skuQuery25=q;let groups=catalog25().filter(g=>matchesCatalog25(g,q)&&(report||skuCategory25==='All'||g.cat===skuCategory25)),itemsFor=g=>report?g.items.filter(p=>(reportCompany17==='All'||p.company===reportCompany17)&&(reportBranch17==='All'||p.branch===reportBranch17)):g.items;groups=groups.filter(g=>itemsFor(g).length);let el=document.getElementById('skuCatalogResults25');if(el)el.innerHTML=catalogResults25(groups,groups.flatMap(itemsFor),itemsFor,report,db.services.filter(s=>!q||matches20(s,q)))}
 stock=function(){return sharedCatalogHTML25(false)};stockReport17=function(){return sharedCatalogHTML25(true)};
 let editingSKU25='';
