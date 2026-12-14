@@ -3223,8 +3223,121 @@ function unifiedRevenue(){
     select('Cost Center','reportCenter',[...centers,'—'],reportCenter)+
     select('พนักงานขาย','revenueSeller',[...new Set(db.sales.filter(docScope28).map(d=>d.seller||'—'))],revenueSeller)+
     btn24('พิมพ์รายงาน A4','printRevenueReport()')+(canAction('export')?btn24(t17('ส่งออก Excel','Export Excel'),'openRevenueExcel()','primary')+btn24('ส่งออก CSV','exportRevenueReport()'):'')+'</div>'+
-    box24('สรุปตามสกุลเงิน',entries.length?revenueSummary(entries):'<p>ไม่พบรายการในเงื่อนไขที่เลือก</p>')+
+    (canViewMonthlyVat()?monthlyVatPanel():'')+box24('สรุปตามสกุลเงิน',entries.length?revenueSummary(entries):'<p>ไม่พบรายการในเงื่อนไขที่เลือก</p>')+
     box24('รายละเอียดตามเอกสาร',revenueDetail(entries))+revenueNotes();
+}
+let vatMonthFrom='',vatMonthTo='';
+function canViewMonthlyVat(){return mayViewRevenue()&&allowed('purchase')}
+function vatReportRows(){
+  if(!canViewMonthlyVat())return null;
+  const from=vatMonthFrom||todayISO().slice(0,7),to=vatMonthTo||todayISO().slice(0,7);
+  if(from>to)return null;
+  const inScope=row=>docScope28(row)&&(reportCompany==='All'||row.company===reportCompany)&&
+    (reportBranch==='All'||row.branch===reportBranch);
+  const inPeriod=month=>!!month&&month>=from&&month<=to;
+  const dateOf=row=>row.isoDate||isoDay18(row)||purchaseReportDate(row).day||'';
+  const sales=db.sales.filter(inScope),credits=(db.creditNotes||[]).filter(inScope);
+  const reviews=[];
+  const output=[];
+  const addOutput=(record,number,original,sign)=>{
+    const day=dateOf(record),month=day.slice(0,7);
+    if(!inPeriod(month))return;
+    const vat=record.vat,base=sign<0?record.base:record.vatBase;
+    if(!Number.isFinite(vat)||!Number.isFinite(base)){
+      reviews.push([month,record.company,record.branch,number,'ข้อมูลฐานภาษีหรือ VAT ไม่ครบ']);
+      return;
+    }
+    if(vat===0&&base===0)return;
+    output.push({month,day,company:record.company,branch:record.branch,currency:record.currency||'THB',
+      number,sourceId:original,name:record.customer||'',taxId:String(record.buyer?.tax||''),
+      base:money17(sign*base),vat:money17(sign*vat),total:money17(sign*Number(record.amount||0))});
+  };
+  for(const sale of sales)addOutput(sale,sale.id,'',1);
+  for(const note of credits)addOutput(note,note.id,note.sourceId||'',-1);
+  const creditedReturns=new Set(credits.map(note=>note.returnId).filter(Boolean));
+  const creditedVoids=new Set(credits.filter(note=>!note.returnId).map(note=>note.sourceId));
+  const salesById=new Map(sales.map(sale=>[sale.id,sale]));
+  for(const ret of db.returns||[]){
+    const sale=salesById.get(ret.sale);
+    const month=isoDay18({timestamp:ret.at}).slice(0,7);
+    if(sale&&inPeriod(month)&&!creditedReturns.has(ret.id))
+      reviews.push([month,sale.company,sale.branch,sale.id,'คืนสินค้าและยังไม่มีใบลดหนี้ในระบบ']);
+  }
+  for(const sale of sales){
+    const month=isoDay18({timestamp:sale.voided?.at}).slice(0,7);
+    if(inPeriod(month)&&!creditedVoids.has(sale.id))
+      reviews.push([month,sale.company,sale.branch,sale.id,'ยกเลิกบิลและยังไม่มีใบลดหนี้ในระบบ']);
+  }
+  const input=[];
+  for(const receipt of goodsReceipts()){
+    if(!inScope(receipt)||!scope24(receipt)||receipt.taxable===false||receipt.vatType==='exempt')continue;
+    const day=dateOf(receipt),taxPeriod=receipt.taxPeriod||'',month=taxPeriod||day.slice(0,7);
+    if(!inPeriod(month))continue;
+    if(!taxPeriod||!Number.isFinite(receipt.vat)||!Number.isFinite(receipt.base)){
+      reviews.push([month,receipt.company,receipt.branch,receipt.billNumber||receipt.id,'ข้อมูลเดือนยื่นภาษี ฐานภาษี หรือ VAT ซื้อไม่ครบ']);
+      continue;
+    }
+    const originalCurrency=receipt.currency||'THB';
+    const converted=originalCurrency!=='THB'&&receipt.baseCurrency==='THB'&&Number(receipt.exchangeRate)>0;
+    const currency=converted?'THB':originalCurrency,rate=converted?Number(receipt.exchangeRate):1;
+    const vendor=db.vendors.find(row=>row.code===receipt.supplierCode);
+    input.push({month,day,company:receipt.company,branch:receipt.branch,currency,originalCurrency,rate,
+      number:receipt.billNumber||receipt.id,sourceId:receipt.id,name:receipt.supplierName||receipt.supplierCode||'',
+      taxId:String(receipt.supplierTax||vendor?.tax||''),base:money17(receipt.base*rate),vat:money17(receipt.vat*rate),
+      total:money17(Number(receipt.total??(receipt.base+receipt.vat))*rate)});
+  }
+  const groups=new Map();
+  for(const [rows,key] of [[output,'output'],[input,'input']]){
+    for(const row of rows){
+      const id=JSON.stringify([row.month,row.company,row.branch,row.currency]);
+      if(!groups.has(id))groups.set(id,{dimensions:[row.month,row.company,row.branch,row.currency],output:0,input:0,outputBase:0,inputBase:0});
+      const group=groups.get(id);
+      group[key]=money17(group[key]+row.vat);
+      const baseKey=key+'Base';
+      group[baseKey]=money17(group[baseKey]+row.base);
+    }
+  }
+  const summary=[...groups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,row])=>[
+    ...row.dimensions,row.outputBase,row.output,row.inputBase,row.input,money17(row.output-row.input)]);
+  return {from,to,summary,output,input,reviews};
+}
+const monthlyVatHeaders=['เดือนภาษี','บริษัท','สาขา','สกุลเงิน','ฐานภาษีขาย','ภาษีขาย','ฐานภาษีซื้อ','ภาษีซื้อ','VAT สุทธิ'];
+function monthlyVatNotes(){
+  return [
+    'ภาษีขายจัดตามวันที่เอกสารขายและใบลดหนี้ ภาษีซื้อจัดตามเดือนยื่นภาษีบนใบรับสินค้า',
+    'ยอด VAT สุทธิ = ภาษีขาย − ภาษีซื้อ แยกตามสกุลเงิน ใบรับสินค้าเงินต่างประเทศใช้เรตที่บันทึกไว้เมื่อสกุลเงินฐานเป็น THB',
+    'ใช้ตัวกรองบริษัท สาขา และเดือนภาษีด้านบน ยอดที่ข้อมูลภาษีไม่ครบหรือยังไม่มีใบลดหนี้แสดงในรายการรอตรวจสอบ',
+  ];
+}
+function monthlyVatPanel(){
+  const from=vatMonthFrom||todayISO().slice(0,7),to=vatMonthTo||todayISO().slice(0,7),report=vatReportRows();
+  const monthField=(name,key,value)=>'<label>'+name+'<input type="month" value="'+esc(value)+
+    '" aria-label="'+name+'" onchange="'+key+'=this.value;render()"></label>';
+  return box24(t17('สรุป VAT รายเดือน','Monthly VAT summary'),'<div class="row">'+monthField('จากเดือนภาษี','vatMonthFrom',from)+
+    monthField('ถึงเดือนภาษี','vatMonthTo',to)+(canAction('export')?btn24(t17('ดาวน์โหลด Excel VAT','Download VAT Excel'),'downloadMonthlyVat()','primary'):'')+
+    '</div><p class="muted">'+monthlyVatNotes().map(esc).join(' · ')+'</p>'+
+    (report?.summary.length?table24(monthlyVatHeaders,report.summary.map(row=>[...row.slice(0,4).map(esc),...row.slice(4).map(revenueMoney)])):
+      '<p class="empty">'+(report?'ไม่พบยอด VAT ในช่วงเดือนที่เลือก':'เดือนเริ่มต้นต้องไม่เกินเดือนสิ้นสุด')+'</p>')+
+    (report?.reviews.length?'<p class="notice">มีรายการรอตรวจสอบ '+report.reviews.length+' รายการ ดูรายละเอียดใน Excel</p>':''));
+}
+function downloadMonthlyVat(){
+  if(!canViewMonthlyVat()||!canAction('export'))return;
+  const report=vatReportRows();
+  if(!report||(report.summary.length===0&&report.reviews.length===0))return toast('ไม่พบข้อมูล VAT ตามเงื่อนไข');
+  if(!window.XLSX)return toast('โหลดเครื่องมือ Excel ไม่สำเร็จ');
+  const book=XLSX.utils.book_new();
+  appendExcelSheet(book,'สรุป VAT รายเดือน',monthlyVatHeaders,report.summary,[15,18,20,14,20,20,20,20,20]);
+  const detail=['เดือนภาษี','วันที่เอกสาร','บริษัท','สาขา','เลขเอกสาร','อ้างอิง','ลูกค้า / ผู้จำหน่าย','เลขผู้เสียภาษี',
+    'สกุลเงินรายงาน','ฐานภาษี','VAT','รวม VAT'];
+  const values=row=>[row.month,row.day,row.company,row.branch,row.number,row.sourceId,row.name,row.taxId,
+    row.currency,row.base,row.vat,row.total];
+  appendExcelSheet(book,'ภาษีขาย',detail,report.output.map(values),[15,17,18,20,31,31,36,22,17,18,18,18]);
+  appendExcelSheet(book,'ภาษีซื้อ',[...detail,'สกุลเงินเอกสาร','อัตราแปลง'],
+    report.input.map(row=>[...values(row),row.originalCurrency,row.rate]),[15,17,18,20,31,31,36,22,17,18,18,18,18,15]);
+  appendExcelSheet(book,'รอตรวจสอบ',['เดือนภาษี','บริษัท','สาขา','เลขเอกสาร','ประเด็น'],
+    report.reviews,[15,18,20,31,68]);
+  appendExcelSheet(book,'วิธีอ่านรายงาน',['คำอธิบาย'],monthlyVatNotes().map(note=>[note]),[110]);
+  XLSX.writeFile(book,'vat-monthly-'+report.from+'-to-'+report.to+'.xlsx',{compression:true});
 }
 function printRevenueReport(){
   if(!mayViewRevenue())return;
