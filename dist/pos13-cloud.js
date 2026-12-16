@@ -204,6 +204,26 @@
       catch(e){showLogin(e.body==='NOT_MEMBER'?'บัญชีนี้ยังไม่มีสิทธิ์ใช้ POS':friendly(e))}
     };
   }
+  /* Password reset: Supabase recovery links land here with #access_token=…&type=recovery. */
+  function showReset(tok,msg){
+    var g=gate('<form><h2>ตั้งรหัสผ่านใหม่</h2><p>ใส่รหัสผ่านใหม่อย่างน้อย 8 ตัว</p>'+
+      '<input name="p1" type="password" autocomplete="new-password" placeholder="รหัสผ่านใหม่" minlength="8" required>'+
+      '<input name="p2" type="password" autocomplete="new-password" placeholder="พิมพ์รหัสผ่านอีกครั้ง" minlength="8" required>'+
+      '<button type="submit">บันทึกรหัสผ่าน</button><div class="err">'+esc(msg||'')+'</div></form>');
+    var f=g.querySelector('form');
+    f.onsubmit=async function(ev){
+      ev.preventDefault();
+      if(f.p1.value!==f.p2.value){f.querySelector('.err').textContent='รหัสผ่านสองช่องไม่ตรงกัน';return}
+      f.querySelector('button').disabled=true;
+      try{
+        var r=await fetch(URL_+'/auth/v1/user',{method:'PUT',
+          headers:{apikey:KEY,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({password:f.p1.value})});
+        var j=await r.json().catch(function(){return {}});
+        if(!r.ok)throw new ApiError(r.status,j.msg||j.error_description||j.message||'');
+        showLogin('ตั้งรหัสผ่านแล้ว เข้าสู่ระบบด้วยรหัสใหม่ได้เลย');
+      }catch(e){showReset(tok,e.status===401||e.status===403?'ลิงก์หมดอายุแล้ว ขอลิงก์ใหม่จากผู้ดูแล':friendly(e))}
+    };
+  }
   async function openApp(){
     gate('<form><h2>13 Store POS</h2><p>กำลังโหลดข้อมูลล่าสุด…</p></form>');
     try{await loadMember()}catch(e){if(e.body==='NOT_MEMBER'){setSession(null);throw e}throw e}
@@ -235,6 +255,10 @@
 
   /* ---------- start ---------- */
   addCss();
+  var hp=new URLSearchParams(location.hash.slice(1)),
+      recovery=hp.get('type')==='recovery'&&hp.get('access_token'),linkError=hp.get('error_description');
+  if(recovery||linkError)history.replaceState(null,'',location.pathname+location.search);
+  if(recovery)sessionStorage.removeItem(READY);
   var s=session(),live=sessionStorage.getItem(READY)==='1'&&s&&s.member;
   if(live){
     sessionStorage.removeItem(READY);
@@ -258,7 +282,9 @@
     var hide=document.createElement('style');hide.textContent='body>*:not(#pos13Gate){visibility:hidden!important}';
     (document.head||document.documentElement).appendChild(hide);
     onReady(function(){
-      if(s)openApp().catch(function(e){showLogin(e.body==='NOT_MEMBER'?'บัญชีนี้ยังไม่มีสิทธิ์ใช้ POS':e.status===401||e.status===400?'':friendly(e))});
+      if(recovery)showReset(recovery,'');
+      else if(linkError)showLogin('ลิงก์ตั้งรหัสผ่านใช้ไม่ได้หรือหมดอายุ ขอลิงก์ใหม่จากผู้ดูแล');
+      else if(s)openApp().catch(function(e){showLogin(e.body==='NOT_MEMBER'?'บัญชีนี้ยังไม่มีสิทธิ์ใช้ POS':e.status===401||e.status===400?'':friendly(e))});
       else showLogin('');
     });
   }
