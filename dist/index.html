@@ -6085,8 +6085,33 @@ function seedWorkspaceCatalog(){
   });
   db.workspaceDemoCatalogV2=true;
 }
+function seedSerialDemoSale(){
+  const id='SO-DEMO-SN-001';
+  if(!db.executiveSamples||db.sales.some(sale=>sale.id===id))return;
+  const template=db.sales.find(sale=>sale.id==='SO-DEMO-001');
+  const product=db.stock.find(item=>item.sku==='D001'&&item.company===A&&item.branch===branches[0]);
+  if(!template||!product||!tracked(product)||available25(product)<1)return;
+  const serial=product.serials.find(value=>value.startsWith('DEMO-')&&!lockedSerial24(product,value));
+  if(!serial)return;
+  const amount=money17(product.price),vatBase=money17(amount/1.07);
+  safe24('Load sample sale '+id,()=>{
+    product.qty--;
+    product.serials=product.serials.filter(value=>value!==serial);
+    logStock24(product,-1,id,[serial]);
+    db.sales.push({
+      id,group:id,date:date(),timestamp:now24(),isoDate:todayISO(),company:product.company,branch:product.branch,
+      customer:template.customer,buyer:{...template.buyer},seller:template.seller,center:'Consumer',channel:'Consumer',
+      payment:'Cash',mode:'หน้าร้าน',currency:'THB',delivery:{},amount,vatBase,vat:money17(amount-vatBase),
+      vatRate:7,cost:product.cost,lines:[{
+        id:product.id,sku:product.sku,name:product.name,company:product.company,branch:product.branch,
+        qty:1,price:product.price,cost:product.cost,discountPct:0,netAmount:amount,soldSerials:[serial],
+      }],
+    });
+  });
+}
 if(!db.sales.length&&!db.quotes.length&&!db.customers30.length&&!db.executiveSamples)loadExecutiveSamples();
 seedWorkspaceCatalog();
+seedSerialDemoSale();
 db.promos=db.promos.filter(p=>!(p.name==='ส่วนลดตัวอย่าง 5%'&&p.sku==='X002'&&p.percent===5));
 if(!db.posServiceSkuInitialized){
   if(![...db.stock,...db.services].some(item=>normalized(item.sku)==='SVC-FEE')){
