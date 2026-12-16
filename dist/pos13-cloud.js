@@ -60,7 +60,7 @@
     var b=String(e&&e.body||e&&e.message||e);
     if(b.indexOf('PGRST106')>=0||b.indexOf('Invalid schema')>=0)
       return 'ยังไม่ได้เปิด schema pos13 ใน Supabase (Settings → Data API → Exposed schemas)';
-    if(e&&e.status===400&&/invalid/i.test(b))return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+    if(e&&e.status===400&&/invalid/i.test(b))return 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
     if(e instanceof TypeError)return 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ต';
     return 'เกิดข้อผิดพลาด: '+b.slice(0,160);
   }
@@ -129,7 +129,7 @@
   async function loadMember(){
     var s=session(),rows=await rest('GET','members?select=role,display_name,active&user_id=eq.'+s.user.id);
     var m=rows[0];if(!m||!m.active)throw new ApiError(403,'NOT_MEMBER');
-    s=session();s.member={role:m.role,name:m.display_name||s.user.email};setSession(s);return s;
+    s=session();s.member={role:m.role,name:m.display_name||loginName(s.user.email)};setSession(s);return s;
   }
 
   /* ---------- push (this browser → server) ---------- */
@@ -183,16 +183,7 @@
     '#pos13Gate .err{color:#b42318;min-height:1.2em}'+
     '#pos13Badge{position:fixed;left:12px;bottom:12px;z-index:2147483000;display:flex;gap:6px;align-items:center;background:#fff;border:1px solid #dfe6ef;border-radius:999px;padding:5px 8px 5px 12px;font:12px system-ui,sans-serif;color:#30415a;box-shadow:0 4px 14px #0001}'+
     '#pos13Badge b{font-weight:600}#pos13Badge button{border:1px solid #dfe6ef;background:#f6f8fb;border-radius:999px;padding:3px 9px;font:inherit;cursor:pointer}'+
-    '#pos13Badge[data-s=error]{border-color:#f2b8b5;background:#fff5f4}#demoRole{display:none!important}'+
-    '#pos13Members{position:fixed;inset:0;z-index:2147483001;background:#0006;display:flex;align-items:center;justify-content:center;font:14px system-ui,sans-serif}'+
-    '#pos13Members .box{background:#fff;border-radius:14px;padding:22px;width:min(760px,94vw);max-height:90vh;overflow:auto;display:grid;gap:10px}'+
-    '#pos13Members h2,#pos13Members h3{margin:0;color:#142238}#pos13Members table{border-collapse:collapse;width:100%}'+
-    '#pos13Members td,#pos13Members th{border-bottom:1px solid #e6ebf2;padding:6px;text-align:left}'+
-    '#pos13Members form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #e6ebf2;padding-top:10px}#pos13Members form h3{width:100%}'+
-    '#pos13Members input,#pos13Members select{padding:8px;border:1px solid #cfd8e3;border-radius:8px;font:inherit}'+
-    '#pos13Members button{padding:7px 12px;border:1px solid #cfd8e3;border-radius:8px;background:#f6f8fb;font:inherit;cursor:pointer}'+
-    '#pos13Members button[type=submit]{background:#2563eb;color:#fff;border:0}#pos13Members .msg{color:#1a7f37;min-height:1em}'+
-    '#pos13Members .err{color:#b42318}#pos13Members .note{color:#5b6b82;font-size:12px;margin:0}';
+    '#pos13Badge[data-s=error]{border-color:#f2b8b5;background:#fff5f4}#demoRole{display:none!important}';
   function addCss(){var st=document.createElement('style');st.textContent=css;(document.head||document.documentElement).appendChild(st)}
   function gate(html){
     var g=document.getElementById('pos13Gate');
@@ -202,14 +193,14 @@
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function showLogin(msg){
     var g=gate('<form autocomplete="on"><h2>13 Store POS</h2><p>เข้าสู่ระบบเพื่อใช้งานหน้าขาย</p>'+
-      '<input name="email" type="email" autocomplete="username" placeholder="อีเมล" required>'+
+      '<input name="email" type="text" autocomplete="username" autocapitalize="none" placeholder="ชื่อผู้ใช้ หรืออีเมล" required>'+
       '<input name="password" type="password" autocomplete="current-password" placeholder="รหัสผ่าน" required>'+
       '<button type="submit">เข้าสู่ระบบ</button><div class="err">'+esc(msg||'')+'</div></form>');
     var f=g.querySelector('form');
     f.onsubmit=async function(ev){
       ev.preventDefault();var btn=f.querySelector('button'),err=f.querySelector('.err');
       btn.disabled=true;btn.textContent='กำลังเข้าสู่ระบบ…';err.textContent='';
-      try{await auth('password',{email:f.email.value.trim(),password:f.password.value});await openApp()}
+      try{await auth('password',{email:toEmail(f.email.value),password:f.password.value});await openApp()}
       catch(e){showLogin(e.body==='NOT_MEMBER'?'บัญชีนี้ยังไม่มีสิทธิ์ใช้ POS':friendly(e))}
     };
   }
@@ -250,68 +241,82 @@
   }
   function mountBadge(){
     var b=document.createElement('div');b.id='pos13Badge';
-    var s=session(),isAdmin=s&&s.member&&s.member.role==='admin';
-    b.innerHTML='<b></b><span></span>'+(isAdmin?'<button type="button" data-a="members">สมาชิก</button>':'')+
+    b.innerHTML='<b></b><span></span>'+
       '<button type="button" data-a="reload">โหลดล่าสุด</button><button type="button" data-a="out">ออกจากระบบ</button>';
     document.body.appendChild(b);
     b.onclick=function(ev){
       var a=ev.target.dataset&&ev.target.dataset.a;if(!a)return;
-      if(a==='members')return showMembers();
       if(pending()&&!confirm('ยังมีข้อมูลที่ยังไม่ได้บันทึกขึ้นเซิร์ฟเวอร์ ต้องการทำต่อหรือไม่?'))return;
       if(a==='reload')location.reload();
       if(a==='out'){setSession(null);[DB,SYS,ACC,OPS].forEach(lsDel);sessionStorage.removeItem(ROLE);location.reload()}
     };
     badge(lastError?'error':'ok');
   }
-  /* Members screen (admins only; the database checks the admin right again). */
-  var MEMBER_ERR={ALREADY_MEMBER:'อีเมลนี้เป็นสมาชิกอยู่แล้ว',BAD_EMAIL:'รูปแบบอีเมลไม่ถูกต้อง',
-    SHORT_PASSWORD:'รหัสผ่านต้องยาวอย่างน้อย 8 ตัว',NOT_ADMIN:'ต้องเป็นแอดมินจึงจัดการสมาชิกได้',BAD_ROLE:'สิทธิ์ไม่ถูกต้อง'};
+  /* Users: the app's own "จัดการผู้ใช้" page, backed by pos13.members (the database checks the admin right again).
+     Sign-in, role and on/off live on the server; page rights, branch and signature stay in the app's account list. */
+  var LOCAL='@pos13.local',DEMO_IDS=['demo-admin','demo-branch-staff'],staffRights=[],staffBranch='All',savingUser=false;
+  function loginName(email){email=String(email||'').toLowerCase();return email.slice(-LOCAL.length)===LOCAL?email.slice(0,-LOCAL.length):email}
+  function toEmail(u){u=String(u||'').trim().toLowerCase();return u.indexOf('@')<0?u+LOCAL:u}
+  var MEMBER_ERR={ALREADY_MEMBER:'ชื่อผู้ใช้นี้มีอยู่แล้ว',BAD_EMAIL:'ชื่อผู้ใช้ไม่ถูกต้อง',
+    SHORT_PASSWORD:'รหัสผ่านต้องยาวอย่างน้อย 8 ตัว',NOT_ADMIN:'ต้องเป็นแอดมินจึงจัดการผู้ใช้ได้',BAD_ROLE:'สิทธิ์ไม่ถูกต้อง'};
   function memberErr(e){var b=String(e&&e.body||'');for(var k in MEMBER_ERR)if(b.indexOf(k)>=0)return MEMBER_ERR[k];return friendly(e)}
-  async function showMembers(msg){
-    var p=document.getElementById('pos13Members');
-    if(!p){p=document.createElement('div');p.id='pos13Members';document.body.appendChild(p)}
-    p.innerHTML='<div class="box"><h2>สมาชิก POS</h2><p>กำลังโหลด…</p></div>';
-    var me=(session()||{}).user||{},rows;
-    try{rows=await rest('GET','members?select=user_id,email,display_name,role,active&order=created_at')}
-    catch(e){p.innerHTML='<div class="box"><h2>สมาชิก POS</h2><p class="err">'+esc(memberErr(e))+'</p><button data-a="close">ปิด</button></div>';
-      p.onclick=function(ev){if(ev.target.dataset.a==='close')p.remove()};return}
-    var opt=function(r,v,t){return '<option value="'+v+'"'+(r===v?' selected':'')+'>'+t+'</option>'};
-    p.innerHTML='<div class="box"><h2>สมาชิก POS</h2><div class="msg">'+esc(msg||'')+'</div>'+
-      '<table><tr><th>ชื่อ</th><th>อีเมล</th><th>สิทธิ์</th><th>ใช้งาน</th><th></th></tr>'+
-      rows.map(function(r){var self=r.user_id===me.id,dis=self?' disabled title="แก้สิทธิ์ของตัวเองไม่ได้"':'';
-        return '<tr data-id="'+esc(r.user_id)+'"><td>'+esc(r.display_name||'')+'</td><td>'+esc(r.email||'')+'</td>'+
-          '<td><select data-f="role"'+dis+'>'+opt(r.role,'admin','แอดมิน')+opt(r.role,'staff','พนักงานขาย')+'</select></td>'+
-          '<td><input type="checkbox" data-f="active"'+(r.active?' checked':'')+dis+'></td>'+
-          '<td><button type="button" data-a="pw">ตั้งรหัสใหม่</button></td></tr>'}).join('')+'</table>'+
-      '<form><h3>เพิ่มสมาชิก</h3><input name="email" type="email" placeholder="อีเมล" required>'+
-      '<input name="name" placeholder="ชื่อที่แสดง"><select name="role">'+opt('staff','staff','พนักงานขาย')+opt('staff','admin','แอดมิน')+'</select>'+
-      '<input name="pw" type="text" autocomplete="off" placeholder="รหัสผ่านเริ่มต้น (8 ตัวขึ้นไป)" minlength="8">'+
-      '<button type="submit">เพิ่มสมาชิก</button></form>'+
-      '<p class="note">ถ้าอีเมลนี้มีบัญชีอยู่แล้ว ระบบจะให้สิทธิ์ใช้ POS โดยใช้รหัสผ่านเดิมของบัญชีนั้น</p>'+
-      '<button type="button" data-a="close">ปิด</button></div>';
-    p.onclick=async function(ev){
-      var a=ev.target.dataset.a,tr=ev.target.closest('tr');
-      if(a==='close')return p.remove();
-      if(a==='pw'&&tr){
-        var pw=prompt('รหัสผ่านใหม่ของ '+tr.children[1].textContent+' (8 ตัวขึ้นไป)');if(!pw)return;
-        try{await rest('POST','rpc/admin_set_password',{p_user_id:tr.dataset.id,p_password:pw});showMembers('ตั้งรหัสผ่านใหม่แล้ว')}
-        catch(e){showMembers(memberErr(e))}
-      }
+  function mergeMembers(rows,all){
+    var before=JSON.stringify(accounts);
+    var list=rows.map(function(r){
+      var a=accounts.find(function(x){return x.id===r.user_id})||
+        {id:r.user_id,rights:r.role==='admin'?[]:staffRights.slice(),branch:r.role==='admin'?'All':staffBranch};
+      a.name=r.display_name||loginName(r.email);a.user=loginName(r.email);a.role=r.role;a.enabled=!!r.active;
+      delete a.salt;delete a.hash;return a;
+    });
+    var others=all?[]:accounts.filter(function(a){
+      return DEMO_IDS.indexOf(a.id)<0&&!rows.some(function(r){return r.user_id===a.id})});
+    accounts=list.concat(others);
+    if(JSON.stringify(accounts)!==before)saveAccounts();
+  }
+  function hookUsers(){
+    var editor=userEditor;
+    userEditor=function(i){
+      editor.apply(this,arguments);if(i===undefined)i=-1;
+      var u=document.getElementById('uLogin');if(!u)return;
+      if(u.previousSibling&&u.previousSibling.nodeType===3)u.previousSibling.textContent='ชื่อผู้ใช้ (ใช้เข้าสู่ระบบ)';
+      if(i>=0){u.readOnly=true;u.title='เปลี่ยนชื่อผู้ใช้ไม่ได้'}else u.placeholder='เช่น somchai (a-z 0-9 . _ -)';
+      if(accounts[i]&&accounts[i].id===activeId)['uRole','uStatus'].forEach(function(id){var el=document.getElementById(id);if(el)el.disabled=true});
     };
-    p.onchange=async function(ev){
-      var f=ev.target.dataset.f,tr=ev.target.closest('tr');if(!f||!tr)return;
-      var body={};body[f]=f==='active'?ev.target.checked:ev.target.value;
-      try{await rest('PATCH','members?user_id=eq.'+tr.dataset.id,body);showMembers('บันทึกแล้ว')}
-      catch(e){showMembers(memberErr(e))}
-    };
-    var f=p.querySelector('form');
-    f.onsubmit=async function(ev){
-      ev.preventDefault();f.querySelector('button').disabled=true;
+    commitUser=async function(e){
+      e.preventDefault();if(!allowed('admin')||savingUser)return;
+      var v=function(id){var el=document.getElementById(id);return el?el.value:''};
+      var old=accounts[editUserIndex],name=v('uName').trim(),user=v('uLogin').trim().toLowerCase(),pw=v('uPassword'),
+        role=v('uRole'),enabled=v('uStatus')==='Active',branch=v('userBranch')||'All',
+        rights=Array.from(modal.querySelectorAll('[data-right]:checked'),function(x){return x.dataset.right});
+      if(!name)return toast('ใส่ชื่อพนักงาน');
+      if(!old&&!/^[a-z0-9_.-]{3,40}$/.test(user))return toast('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - ยาว 3–40 ตัว');
+      if((!old||pw)&&pw.length<8)return toast('รหัสผ่านต้องยาวอย่างน้อย 8 ตัว');
+      if(old&&old.id===activeId&&(!enabled||role!=='admin'))return toast('ปิดหรือลดสิทธิ์บัญชีที่กำลังใช้งานไม่ได้');
+      savingUser=true;var btn=modal.querySelector('form button.primary');if(btn)btn.disabled=true;
       try{
-        var r=await rest('POST','rpc/admin_add_member',{p_email:f.email.value,p_name:f.name.value,p_role:f.role.value,p_password:f.pw.value});
-        showMembers(r&&r.new_account?'เพิ่มสมาชิกแล้ว ใช้อีเมลและรหัสผ่านเริ่มต้นเข้าสู่ระบบได้เลย':'เพิ่มสิทธิ์แล้ว บัญชีนี้มีอยู่ก่อน ใช้รหัสผ่านเดิมของบัญชี');
-      }catch(e){showMembers(memberErr(e))}
+        var id,note='บันทึกผู้ใช้แล้ว';
+        if(old){
+          id=old.id;
+          await rest('PATCH','members?user_id=eq.'+encodeURIComponent(id),{display_name:name,role:role,active:enabled});
+          if(pw)await rest('POST','rpc/admin_set_password',{p_user_id:id,p_password:pw});
+        }else{
+          var r=await rest('POST','rpc/admin_add_member',{p_email:user+LOCAL,p_name:name,p_role:role,p_password:pw});
+          id=r.user_id;note=r.new_account?'สร้างผู้ใช้แล้ว เข้าสู่ระบบด้วยชื่อผู้ใช้ '+user:'เพิ่มสิทธิ์แล้ว บัญชีนี้มีอยู่ก่อน ใช้รหัสผ่านเดิม';
+        }
+        var a=accounts.find(function(x){return x.id===id});if(!a){a={id:id};accounts.push(a)}
+        a.name=name;a.user=old?old.user:user;a.role=role;a.enabled=enabled;a.rights=rights;a.branch=branch;
+        if(typeof signatureDraft28!=='undefined')a.signature28=signatureDraft28;
+        delete a.salt;delete a.hash;
+        saveAccounts();closeModal();render();toast(note);
+      }catch(err){toast(memberErr(err));if(btn)btn.disabled=false}
+      finally{savingUser=false}
     };
+  }
+  async function loadUsers(){
+    try{
+      mergeMembers(await rest('GET','members?select=user_id,email,display_name,role,active&order=created_at'),true);
+      if(page==='admin')render();
+    }catch(e){console.error('[pos13] users',e)}
   }
   function onReady(fn){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fn);else fn()}
 
@@ -329,11 +334,13 @@
     proto.setItem=function(k,v){rawSet.call(this,k,v);if(this===localStorage&&synced(k))schedule()};
     proto.removeItem=function(k){rawRemove.call(this,k);if(this===localStorage&&synced(k))schedule()};
     onReady(function(){
-      try{ /* show the signed-in person instead of the demo names */
-        if(typeof demoAdmin!=='undefined'&&s.member.role==='admin')demoAdmin.name=s.member.name;
-        if(typeof demoBranchStaff!=='undefined'&&s.member.role!=='admin')demoBranchStaff.name=s.member.name;
-        if(typeof render==='function')render();
-      }catch(e){}
+      try{ /* sign in the app as this person, not as the built-in sample accounts */
+        if(typeof demoBranchStaff!=='undefined'){staffRights=demoBranchStaff.rights.slice();staffBranch=demoBranchStaff.branch||'All'}
+        mergeMembers([{user_id:s.user.id,email:s.user.email,display_name:s.member.name,role:s.member.role,active:true}],false);
+        activeId=s.user.id;posOwner=activeId;
+        hookUsers();render();
+        if(s.member.role==='admin')loadUsers();
+      }catch(e){console.error('[pos13] account',e)}
       mountBadge();schedule();
     });
     addEventListener('beforeunload',function(ev){if(busy||dirty||lastError){ev.preventDefault();ev.returnValue=''}});
