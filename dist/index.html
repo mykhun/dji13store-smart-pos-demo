@@ -5866,7 +5866,7 @@ render=function(){
     signOut.textContent=t17('ออกจากระบบ','Log out');
     signOut.addEventListener('click',()=>{
       if(typeof window.pos13SignOut==='function')window.pos13SignOut();
-      else logout();
+      else if(confirm(t17('ยืนยันออกจากระบบหรือไม่?','Are you sure you want to log out?')))logout();
     });
     actions.append(signOut);
     accountMenu.append(summary,actions);

@@ -142,7 +142,7 @@
   function inList(keys){return 'in.('+keys.map(function(k){return '"'+k.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"'}).join(',')+')'}
   async function flush(){
     if(busy){dirty=true;return}
-    busy=true;dirty=false;badge('saving');
+    busy=true;dirty=false;
     try{
       var now=currentSnapshot(),upserts={},deletes={},state=[];
       Array.from(new Set(Object.keys(now.arrays).concat(Object.keys(base.arrays)))).forEach(function(name){
@@ -163,9 +163,9 @@
       }
       if(state.length)for(var sp of chunks(state,900000))
         await rest('POST','app_state?on_conflict=key',sp,{Prefer:'resolution=merge-duplicates,return=minimal'});
-      base=now;lastError='';sessionStorage.removeItem(EMPTY_BASE);badge('ok');
+      base=now;lastError='';sessionStorage.removeItem(EMPTY_BASE);
     }catch(e){
-      lastError=friendly(e);badge('error');console.error('[pos13] sync failed',e);
+      lastError=friendly(e);console.error('[pos13] sync failed',e);
       clearTimeout(timer);timer=setTimeout(flush,15000);
     }finally{
       busy=false;if(dirty)schedule();
@@ -181,9 +181,7 @@
     '#pos13Gate input{padding:11px;border:1px solid #cfd8e3;border-radius:8px;font:inherit}'+
     '#pos13Gate button{padding:11px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit;font-weight:600;cursor:pointer}'+
     '#pos13Gate .err{color:#b42318;min-height:1.2em}'+
-    '#pos13Badge{position:fixed;left:12px;bottom:12px;z-index:2147483000;display:flex;gap:6px;align-items:center;background:#fff;border:1px solid #dfe6ef;border-radius:999px;padding:5px 8px 5px 12px;font:12px system-ui,sans-serif;color:#30415a;box-shadow:0 4px 14px #0001}'+
-    '#pos13Badge b{font-weight:600}#pos13Badge button{border:1px solid #dfe6ef;background:#f6f8fb;border-radius:999px;padding:3px 9px;font:inherit;cursor:pointer}'+
-    '#pos13Badge[data-s=error]{border-color:#f2b8b5;background:#fff5f4}#demoRole{display:none!important}';
+    '#demoRole{display:none!important}';
   function addCss(){var st=document.createElement('style');st.textContent=css;(document.head||document.documentElement).appendChild(st)}
   function gate(html){
     var g=document.getElementById('pos13Gate');
@@ -231,33 +229,24 @@
     sessionStorage.setItem(READY,'1');
     location.reload();
   }
-  function badge(state){
-    var b=document.getElementById('pos13Badge');if(!b)return;
-    var s=session(),who=s&&s.member?s.member.name+(s.member.role==='admin'?' (แอดมิน)':''):'';
-    var label=state==='saving'?'กำลังบันทึก…':state==='error'?'ยังไม่ได้บันทึก จะลองใหม่':'บันทึกบนเซิร์ฟเวอร์แล้ว';
-    b.dataset.s=state;
-    b.querySelector('b').textContent='☁ '+label;b.querySelector('span').textContent=who;
-    b.title=state==='error'?lastError:'';
-  }
+  var signingOut=false;
   function signOut(){
-    if(pending()&&!confirm('ยังมีข้อมูลที่ยังไม่ได้บันทึกขึ้นเซิร์ฟเวอร์ ต้องการทำต่อหรือไม่?'))return;
+    var message=typeof t17==='function'?
+      t17('ยืนยันออกจากระบบหรือไม่?','Are you sure you want to log out?'):
+      'ยืนยันออกจากระบบหรือไม่?';
+    if(pending()||lastError){
+      message+='\n'+(typeof t17==='function'?
+        t17('ข้อมูลที่ยังไม่ได้บันทึกขึ้นเซิร์ฟเวอร์อาจสูญหาย','Unsaved changes may be lost.'):
+        'ข้อมูลที่ยังไม่ได้บันทึกขึ้นเซิร์ฟเวอร์อาจสูญหาย');
+    }
+    if(!confirm(message))return;
+    signingOut=true;
     setSession(null);
     [DB,SYS,ACC,OPS].forEach(lsDel);
+    sessionStorage.removeItem(READY);
     sessionStorage.removeItem(ROLE);
     sessionStorage.removeItem('dji13-workspace-view');
     location.reload();
-  }
-  function mountBadge(){
-    var b=document.createElement('div');b.id='pos13Badge';
-    b.innerHTML='<b></b><span></span>'+
-      '<button type="button" data-a="reload">โหลดล่าสุด</button>';
-    document.body.appendChild(b);
-    b.onclick=function(ev){
-      var a=ev.target.dataset&&ev.target.dataset.a;if(!a)return;
-      if(pending()&&!confirm('ยังมีข้อมูลที่ยังไม่ได้บันทึกขึ้นเซิร์ฟเวอร์ ต้องการทำต่อหรือไม่?'))return;
-      if(a==='reload')location.reload();
-    };
-    badge(lastError?'error':'ok');
   }
   /* Users: the app's own "จัดการผู้ใช้" page, backed by pos13.members (the database checks the admin right again).
      Sign-in, role and on/off live on the server; page rights, branch and signature stay in the app's account list. */
@@ -349,9 +338,9 @@
         hookUsers();render();
         if(s.member.role==='admin')loadUsers();
       }catch(e){console.error('[pos13] account',e)}
-      mountBadge();schedule();
+      schedule();
     });
-    addEventListener('beforeunload',function(ev){if(busy||dirty||lastError){ev.preventDefault();ev.returnValue=''}});
+    addEventListener('beforeunload',function(ev){if(!signingOut&&(busy||dirty||lastError)){ev.preventDefault();ev.returnValue=''}});
   }else{
     /* Locked: the app may start behind the login screen, but nothing it writes is kept. */
     proto.setItem=function(k,v){if(this===localStorage&&synced(k))return;rawSet.call(this,k,v)};
