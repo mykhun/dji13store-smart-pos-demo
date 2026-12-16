@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERCEL_ORG_ID: team_b1pvRFRChwgdtSv9ZZGxK2sy
+  VERCEL_ORG_ID: team_Jyej56uyErI3I6DGxC0ItQ1H
   VERCEL_PROJECT_ID: prj_88rRnKvBYMJBO2BjA5DmDQLZVcsE
   VERCEL_TELEMETRY_DISABLED: 1
 
