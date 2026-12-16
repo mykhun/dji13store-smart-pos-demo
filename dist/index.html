@@ -607,9 +607,7 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 .sale-items-detail>td{padding:8px 12px;background:#f2f6fc}
 .sale-items-detail .scroll{border:1px solid #dce5f0;border-radius:9px;background:#fff}
 .sale-items-detail :is(td,th){overflow-wrap:anywhere}
-.sale-items-metadata{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 16px;margin-bottom:10px}
-.sale-items-totals{max-width:360px;margin:10px 0 0 auto}
-.sale-items-totals .doc-pair:last-child{font-weight:700;border-top:1px solid #d0dfed;padding-top:5px}
+.sale-items-detail :is(td,th):nth-child(n+4){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><details class="header-mascot" id="headerMascot" data-character="cat">
   <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"></span></span></summary>
   <div class="header-mascot-options">
@@ -1097,17 +1095,7 @@ function toggleSaleItems(button,index){
   if(expanded&&!cell.hasChildNodes()){
     const lines=sale.lines||[];
     const money=value=>goodsMoney(value,sale.currency||system18.currency);
-    const subtotal=money17(sum(lines.map(line=>(Number(line.price)||0)*(Number(line.qty)||0))));
-    const vatBase=sale.vatBase??money17(Number(sale.amount||0)/1.07);
-    const vat=sale.vat??money17(Number(sale.amount||0)-vatBase);
-    const metadata=[
-      [t17('วันที่','Date'),time18(sale)],[t17('ลูกค้า','Customer'),sale.customer],
-      [t17('ที่อยู่','Address'),sale.buyer?.address],[t17('เบอร์โทร','Phone'),sale.buyer?.phone],
-      [t17('เลขประจำตัวผู้เสียภาษี','Tax ID'),sale.buyer?.tax],[t17('ช่องทางชำระ','Payment method'),translateText16(sale.payment||'—')],
-      [t17('การจัดส่ง','Fulfillment'),translateText16(sale.mode||'—')],[t17('ที่อยู่จัดส่ง','Delivery address'),sale.delivery?.address||sale.buyer?.address],
-    ];
-    cell.innerHTML='<div class="sale-items-metadata">'+metadata.map(([label,value])=>docPair21(label,value||'—')).join('')+'</div>'+
-      (lines.length?table24(['SKU',t17('รายการสินค้า','Item'),'SN / IMEI',
+    cell.innerHTML=lines.length?table24(['SKU',t17('รายการสินค้า','Item'),'SN / IMEI',
       t17('จำนวน','Quantity'),t17('ราคา/หน่วย','Unit price'),t17('ส่วนลด','Discount'),t17('ยอดสุทธิ','Net amount')],
       lines.map(line=>[
         esc(line.sku||'—'),esc(line.name||'—'),
@@ -1115,11 +1103,7 @@ function toggleSaleItems(button,index){
         esc(line.qty??'—'),money(line.price),
         money(money17((Number(line.price)||0)*(Number(line.qty)||0)-(line.netAmount??unitLineRevenue(line)))),
         money(line.netAmount??money17(unitLineRevenue(line))),
-      ])):'<p class="muted">'+t17('ไม่มีรายการสินค้าในบิลนี้','This bill has no item lines.')+'</p>')+
-      '<div class="sale-items-totals">'+[
-        [t17('ยอดก่อนส่วนลด','Subtotal'),subtotal],[t17('ส่วนลด','Discount'),Math.max(0,money17(subtotal-sale.amount))],
-        [t17('รวมก่อน VAT','Before VAT'),vatBase],['VAT',vat],[t17('ยอดสุทธิ','Net amount'),sale.amount],
-      ].map(([label,value])=>docPair21(label,money(value))).join('')+'</div>';
+      ])):'<p class="muted">'+t17('ไม่มีรายการสินค้าในบิลนี้','This bill has no item lines.')+'</p>';
   }
   row.hidden=!expanded;
   const label=expanded?t17('ซ่อนรายการสินค้า','Hide items'):t17('ดูรายการสินค้า','View items');
