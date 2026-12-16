@@ -6098,7 +6098,7 @@ function trackWorkspaceView(){
     if(viewBackStack.length>40)viewBackStack.shift();
   }
   lastWorkspaceView=current;
-  if(current.account){
+  if(current.account&&!window.pos13WorkspaceLoading){
     try{sessionStorage.setItem('dji13-workspace-view',JSON.stringify(current))}catch{}
   }
 }
@@ -6315,6 +6315,6 @@ headerMascot.addEventListener('keydown',event=>{
     mascotSummary.focus({preventScroll:true});
   }
 });
-restoreWorkspaceOnRefresh();
+if(!window.pos13WorkspaceLoading)restoreWorkspaceOnRefresh();
 render();
 </script></body></html>

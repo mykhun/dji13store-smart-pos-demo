@@ -222,8 +222,8 @@
       }catch(e){showReset(tok,e.status===401||e.status===403?'ลิงก์หมดอายุแล้ว ขอลิงก์ใหม่จากผู้ดูแล':friendly(e))}
     };
   }
-  async function openApp(){
-    gate('<form><h2>13 Store POS</h2><p>กำลังโหลดข้อมูลล่าสุด…</p></form>');
+  async function openApp({silent=false}={}){
+    if(!silent)gate('<form><h2>13 Store POS</h2><p>กำลังโหลดข้อมูลล่าสุด…</p></form>');
     try{await loadMember()}catch(e){if(e.body==='NOT_MEMBER'){setSession(null);throw e}throw e}
     await pull();
     sessionStorage.setItem(READY,'1');
@@ -317,6 +317,7 @@
   function onReady(fn){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fn);else fn()}
 
   /* ---------- start ---------- */
+  window.pos13WorkspaceLoading=true;
   addCss();
   var hp=new URLSearchParams(location.hash.slice(1)),
       recovery=hp.get('type')==='recovery'&&hp.get('access_token'),linkError=hp.get('error_description');
@@ -335,7 +336,10 @@
         if(typeof demoBranchStaff!=='undefined'){staffRights=demoBranchStaff.rights.slice();staffBranch=demoBranchStaff.branch||'All'}
         mergeMembers([{user_id:s.user.id,email:s.user.email,display_name:s.member.name,role:s.member.role,active:true}],false);
         activeId=s.user.id;posOwner=activeId;
-        hookUsers();render();
+        hookUsers();
+        if(typeof restoreWorkspaceOnRefresh==='function')restoreWorkspaceOnRefresh();
+        window.pos13WorkspaceLoading=false;
+        render();
         if(s.member.role==='admin')loadUsers();
       }catch(e){console.error('[pos13] account',e)}
       schedule();
@@ -350,7 +354,7 @@
     onReady(function(){
       if(recovery)showReset(recovery,'');
       else if(linkError)showLogin('ลิงก์ตั้งรหัสผ่านใช้ไม่ได้หรือหมดอายุ ขอลิงก์ใหม่จากผู้ดูแล');
-      else if(s)openApp().catch(function(e){showLogin(e.body==='NOT_MEMBER'?'บัญชีนี้ยังไม่มีสิทธิ์ใช้ POS':e.status===401||e.status===400?'':friendly(e))});
+      else if(s)openApp({silent:true}).catch(function(e){showLogin(e.body==='NOT_MEMBER'?'บัญชีนี้ยังไม่มีสิทธิ์ใช้ POS':e.status===401||e.status===400?'':friendly(e))});
       else showLogin('');
     });
   }
