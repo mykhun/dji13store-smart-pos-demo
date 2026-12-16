@@ -609,6 +609,13 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 .sale-items-detail :is(td,th){overflow-wrap:anywhere}
 .sale-items-detail :is(td,th):nth-child(n+4){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 body[data-module="overview"] #app > h1{color:#b42318}
+.account-menu{position:relative;min-width:0;max-width:min(100%,18rem)}
+.account-menu summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:5px 9px;border-radius:8px;cursor:pointer;list-style:none;font-weight:650;overflow-wrap:anywhere}
+.account-menu summary::-webkit-details-marker{display:none}
+.account-menu summary::after{content:"";width:6px;height:6px;flex:0 0 6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.account-menu[open] summary,.account-menu summary:hover{background:#edf2fa}
+.account-menu-actions{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-end:0;z-index:20;min-width:max-content;padding:5px;background:#fff;border:1px solid #dce5ef;border-radius:9px;box-shadow:0 8px 24px #24365124}
+.account-menu-actions button{width:100%;min-height:40px;color:#a92531}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><details class="header-mascot" id="headerMascot" data-character="cat">
   <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"></span></span></summary>
   <div class="header-mascot-options">
@@ -5845,7 +5852,26 @@ render=function(){
   renderBeforeDemo();
   groupSettingsNavigation();
   const bar=document.getElementById('userBar');
-  bar.querySelector('button[onclick="logout()"]')?.remove();
+  const signOut=bar.querySelector('button[onclick="logout()"]');
+  const accountName=bar.querySelector('b');
+  if(signOut&&accountName){
+    const accountMenu=document.createElement('details');
+    accountMenu.className='account-menu';
+    const summary=document.createElement('summary');
+    summary.textContent=accountName.textContent;
+    const actions=document.createElement('div');
+    actions.className='account-menu-actions';
+    signOut.type='button';
+    signOut.removeAttribute('onclick');
+    signOut.textContent=t17('ออกจากระบบ','Log out');
+    signOut.addEventListener('click',()=>{
+      if(typeof window.pos13SignOut==='function')window.pos13SignOut();
+      else logout();
+    });
+    actions.append(signOut);
+    accountMenu.append(summary,actions);
+    accountName.replaceWith(accountMenu);
+  }
   const demoRole=document.getElementById('demoRole');
   if(demoRole){
     const label=t17('บทบาททดลอง','Demo role');
@@ -6266,6 +6292,18 @@ mascotPause.addEventListener('click',()=>{
   headerMascot.dataset.paused=String(headerMascot.dataset.paused!=='true');
   mascotPause.setAttribute('aria-pressed',headerMascot.dataset.paused);
   localStorage.setItem('dji13-header-mascot-paused',headerMascot.dataset.paused);
+});
+document.addEventListener('pointerdown',event=>{
+  const openAccount=document.querySelector('.account-menu[open]');
+  if(openAccount&&!openAccount.contains(event.target))openAccount.open=false;
+});
+document.addEventListener('keydown',event=>{
+  const openAccount=event.target.closest('.account-menu[open]');
+  if(event.key==='Escape'&&openAccount){
+    event.preventDefault();
+    openAccount.open=false;
+    openAccount.querySelector('summary').focus();
+  }
 });
 document.addEventListener('pointerdown',event=>{
   if(!headerMascot.contains(event.target))headerMascot.open=false;

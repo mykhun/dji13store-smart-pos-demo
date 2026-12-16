@@ -248,18 +248,25 @@
     b.querySelector('b').textContent='☁ '+label;b.querySelector('span').textContent=who;
     b.title=state==='error'?lastError:'';
   }
+  function signOut(){
+    if(pending()&&!confirm('ยังมีข้อมูลที่ยังไม่ได้บันทึกขึ้นเซิร์ฟเวอร์ ต้องการทำต่อหรือไม่?'))return;
+    setSession(null);
+    [DB,SYS,ACC,OPS].forEach(lsDel);
+    sessionStorage.removeItem(ROLE);
+    sessionStorage.removeItem('dji13-workspace-view');
+    location.reload();
+  }
   function mountBadge(){
     var b=document.createElement('div');b.id='pos13Badge';
     var s=session(),isAdmin=s&&s.member&&s.member.role==='admin';
     b.innerHTML='<b></b><span></span>'+(isAdmin?'<button type="button" data-a="members">สมาชิก</button>':'')+
-      '<button type="button" data-a="reload">โหลดล่าสุด</button><button type="button" data-a="out">ออกจากระบบ</button>';
+      '<button type="button" data-a="reload">โหลดล่าสุด</button>';
     document.body.appendChild(b);
     b.onclick=function(ev){
       var a=ev.target.dataset&&ev.target.dataset.a;if(!a)return;
       if(a==='members')return showMembers();
       if(pending()&&!confirm('ยังมีข้อมูลที่ยังไม่ได้บันทึกขึ้นเซิร์ฟเวอร์ ต้องการทำต่อหรือไม่?'))return;
       if(a==='reload')location.reload();
-      if(a==='out'){setSession(null);[DB,SYS,ACC,OPS].forEach(lsDel);sessionStorage.removeItem(ROLE);location.reload()}
     };
     badge(lastError?'error':'ok');
   }
@@ -323,6 +330,7 @@
   if(recovery)sessionStorage.removeItem(READY);
   var s=session(),live=sessionStorage.getItem(READY)==='1'&&s&&s.member;
   if(live){
+    window.pos13SignOut=signOut;
     sessionStorage.removeItem(READY);
     sessionStorage.setItem(ROLE,s.member.role==='admin'?'demo-admin':'demo-branch-staff');
     base=sessionStorage.getItem(EMPTY_BASE)?snapshot(null,{}):currentSnapshot();
