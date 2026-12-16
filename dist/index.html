@@ -601,6 +601,12 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .header-cat{top:6px}
 }
 @media print{.header-mascot{display:none}}
+.sale-items-toggle{display:inline-grid;place-items:center;width:36px;min-height:36px;padding:0;margin-inline-end:8px;vertical-align:middle;font-size:18px;line-height:1}
+.sale-items-toggle[aria-expanded="true"]{background:#e2eaf6;color:#213f6a}
+.sale-items-detail[hidden]{display:none}
+.sale-items-detail>td{padding:8px 12px;background:#f2f6fc}
+.sale-items-detail .scroll{border:1px solid #dce5f0;border-radius:9px;background:#fff}
+.sale-items-detail :is(td,th){overflow-wrap:anywhere}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● Demo workspace<br>ข้อมูลจำลอง · v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b> <span class="badge">DEMO</span></div><details class="header-mascot" id="headerMascot" data-character="cat">
   <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"></span></span></summary>
   <div class="header-mascot-options">
@@ -1074,10 +1080,39 @@ const fresh16=fresh;fresh=function(){let d=fresh16();d.invoices=[];return d};
 const quoteEditor16=quoteEditor;quoteEditor=function(){quoteEditor16();let h=document.createElement('label');h.innerHTML='บริษัทออกหัวใบเสนอราคา<select onchange="quoteCompany16=this.value">'+opts(['DJI13STORE',...companies],quoteCompany16)+'</select>';modal.insertBefore(h,modal.children[2]||null)};
 const saveQuote16=saveFlexibleQuote;saveFlexibleQuote=function(){let n=db.quotes.length;saveQuote16();if(db.quotes.length>n){let q=db.quotes.at(-1);q.company=quoteCompany16;save();showDoc(q,'quote')}};
 const docShow16=showDoc;showDoc=function(d,type,copy=false){docShow16(d,type==='invoice'?'quote':type);let h=modal.querySelector('h2');if(h)h.textContent=type==='sale'?'ใบเสร็จ / ใบกำกับภาษี — '+(copy?'สำเนา / Copy':'ต้นฉบับ / Original'):type==='invoice'?'ใบแจ้งหนี้ / Invoice':(d.company||'DJI13STORE')+' · ใบเสนอราคา / Quotation';if(type==='invoice'&&d.due){let el=document.createElement('p');el.textContent='ครบกำหนด / Due: '+d.due;modal.insertBefore(el,modal.lastElementChild)}translate16(modal)};
-function docs16(){let tabs=[['sale',t17('รายการขาย','Sales documents')],['quote','ใบเสนอราคา'],['invoice','ใบแจ้งหนี้'],['shipment','การจัดส่ง'],['creditNote','ใบลดหนี้']];let rows=docTab16==='creditNote'?[]:docTab16==='sale'?db.sales:docTab16==='quote'?db.quotes:docTab16==='invoice'?db.invoices:db.sales.filter(d=>!d.voided&&d.mode==='จัดส่ง');rows=rows.filter(d=>docScope28(d)&&documentMatches(d));let html=heading('Documents / เอกสาร','แยกตามประเภทเอกสาร')+'<div class="row panel">'+tabs.map(([k,l])=>'<button class="'+(k===docTab16?'primary':'secondary')+'" onclick="docTab16=\''+k+'\';render()">'+l+'</button>').join('')+'</div><div class="panel scroll" style="margin-top:16px">'+(docTab16==='quote'?'<button class="primary" onclick="quoteEditorStart()">+ สร้างใบเสนอราคา</button>':docTab16==='invoice'?'<button class="primary" onclick="invoiceForm16()">+ สร้างใบแจ้งหนี้จากใบเสนอราคา</button>':'')+'<table><thead><tr><th>เลขเอกสาร</th><th>บริษัท</th><th>สาขา</th><th>ผู้ขาย / ผู้จัดทำ</th><th>ลูกค้า</th><th>เครดิต (วัน)</th><th>ครบกำหนดชำระ</th><th>ยอดสุทธิ</th><th></th></tr></thead><tbody>'+rows.map(d=>{let src=docTab16==='sale'||docTab16==='shipment'?'sales':docTab16==='quote'?'quotes':'invoices',i=db[src].indexOf(d);return '<tr><td>'+esc(d.id)+'</td><td>'+esc(d.company||'DJI13STORE')+'</td><td>'+esc(d.branch||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.customer||'-')+'</td><td>'+esc(d.creditDays??'—')+'</td><td>'+esc(d.due||'—')+paymentDueBadge(d,docTab16)+'</td><td>'+fmt(d.amount)+'</td><td>'+(docTab16==='shipment'?esc(d.delivery?.tracking||'รอ Tracking')+' <button class="secondary" onclick="editTracking('+i+')">แก้ไข</button>': (docTab16==='sale'&&!d.voided?saleDocumentMenuButton(d):
+function saleItemsToggle(index){
+  const label=t17('ดูรายการสินค้า','View items');
+  return '<button type="button" class="secondary sale-items-toggle" aria-expanded="false" aria-controls="sale-items-'+
+    index+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" onclick="toggleSaleItems(this,'+index+
+    ')"><span aria-hidden="true">+</span></button>';
+}
+function toggleSaleItems(button,index){
+  const row=document.getElementById('sale-items-'+index),sale=db.sales[index];
+  if(!row||!sale||!docScope28(sale))return;
+  const expanded=row.hidden;
+  const cell=row.cells[0];
+  if(expanded&&!cell.hasChildNodes()){
+    const lines=sale.lines||[];
+    const money=value=>goodsMoney(value,sale.currency||system18.currency);
+    cell.innerHTML=lines.length?table24(['SKU',t17('รายการสินค้า','Item'),'SN / IMEI',
+      t17('จำนวน','Quantity'),t17('ราคา/หน่วย','Unit price'),t17('ยอดสุทธิ','Net amount')],
+      lines.map(line=>[
+        esc(line.sku||'—'),esc(line.name||'—'),
+        esc([line.soldSerials??line.serials??[]].flat().join(', ')||'—'),
+        esc(line.qty??'—'),money(line.price),money(line.netAmount??money17(unitLineRevenue(line))),
+      ])):'<p class="muted">'+t17('ไม่มีรายการสินค้าในบิลนี้','This bill has no item lines.')+'</p>';
+  }
+  row.hidden=!expanded;
+  const label=expanded?t17('ซ่อนรายการสินค้า','Hide items'):t17('ดูรายการสินค้า','View items');
+  button.setAttribute('aria-expanded',String(expanded));
+  button.setAttribute('aria-label',label);
+  button.title=label;
+  button.firstElementChild.textContent=expanded?'−':'+';
+}
+function docs16(){let tabs=[['sale',t17('รายการขาย','Sales documents')],['quote','ใบเสนอราคา'],['invoice','ใบแจ้งหนี้'],['shipment','การจัดส่ง'],['creditNote','ใบลดหนี้']];let rows=docTab16==='creditNote'?[]:docTab16==='sale'?db.sales:docTab16==='quote'?db.quotes:docTab16==='invoice'?db.invoices:db.sales.filter(d=>!d.voided&&d.mode==='จัดส่ง');rows=rows.filter(d=>docScope28(d)&&documentMatches(d));let html=heading('Documents / เอกสาร','แยกตามประเภทเอกสาร')+'<div class="row panel">'+tabs.map(([k,l])=>'<button class="'+(k===docTab16?'primary':'secondary')+'" onclick="docTab16=\''+k+'\';render()">'+l+'</button>').join('')+'</div><div class="panel scroll" style="margin-top:16px">'+(docTab16==='quote'?'<button class="primary" onclick="quoteEditorStart()">+ สร้างใบเสนอราคา</button>':docTab16==='invoice'?'<button class="primary" onclick="invoiceForm16()">+ สร้างใบแจ้งหนี้จากใบเสนอราคา</button>':'')+'<table><thead><tr><th>เลขเอกสาร</th><th>บริษัท</th><th>สาขา</th><th>ผู้ขาย / ผู้จัดทำ</th><th>ลูกค้า</th><th>เครดิต (วัน)</th><th>ครบกำหนดชำระ</th><th>ยอดสุทธิ</th><th></th></tr></thead><tbody>'+rows.map(d=>{let src=docTab16==='sale'||docTab16==='shipment'?'sales':docTab16==='quote'?'quotes':'invoices',i=db[src].indexOf(d);return '<tr><td>'+(docTab16==='sale'?saleItemsToggle(i):'')+esc(d.id)+'</td><td>'+esc(d.company||'DJI13STORE')+'</td><td>'+esc(d.branch||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.customer||'-')+'</td><td>'+esc(d.creditDays??'—')+'</td><td>'+esc(d.due||'—')+paymentDueBadge(d,docTab16)+'</td><td>'+fmt(d.amount)+'</td><td>'+(docTab16==='shipment'?esc(d.delivery?.tracking||'รอ Tracking')+' <button class="secondary" onclick="editTracking('+i+')">แก้ไข</button>': (docTab16==='sale'&&!d.voided?saleDocumentMenuButton(d):
     '<button class="secondary" onclick="showDoc(db.'+src+'['+i+'],\''+docTab16+'\')">'+
     (docTab16==='sale'?'ต้นฉบับ':'ดูเอกสาร')+'</button>')+
-    (docTab16==='invoice'?btn24('สำเนาใบแจ้งหนี้',"showDoc(db.invoices["+i+"],'invoice',true)"):'')+(docTab16==='sale'?(d.voided?'<span class="badge" style="color:#b42318">VOID · '+esc(refundLabel(d.voided.refund))+'</span>'+(d.voided.refund==='pending'&&allowed('voidBill')&&(currentUser()?.role==='admin'||currentUser()?.branch===d.branch)?'<button class="secondary" onclick="refundForm23('+i+')">'+t17('บันทึกคืนเงิน','Record refund')+'</button>':''):canVoid23(d)?'<button class="danger" onclick="voidForm23('+i+')">'+t17('ยกเลิกบิล','Void bill')+'</button>':''):''))+'</td></tr>'}).join('')+'</tbody></table></div>';return html}
+    (docTab16==='invoice'?btn24('สำเนาใบแจ้งหนี้',"showDoc(db.invoices["+i+"],'invoice',true)"):'')+(docTab16==='sale'?(d.voided?'<span class="badge" style="color:#b42318">VOID · '+esc(refundLabel(d.voided.refund))+'</span>'+(d.voided.refund==='pending'&&allowed('voidBill')&&(currentUser()?.role==='admin'||currentUser()?.branch===d.branch)?'<button class="secondary" onclick="refundForm23('+i+')">'+t17('บันทึกคืนเงิน','Record refund')+'</button>':''):canVoid23(d)?'<button class="danger" onclick="voidForm23('+i+')">'+t17('ยกเลิกบิล','Void bill')+'</button>':''):''))+'</td></tr>'+(docTab16==='sale'?'<tr class="sale-items-detail" id="sale-items-'+i+'" hidden><td colspan="9"></td></tr>':'')}).join('')+'</tbody></table></div>';return html}
 docs=docs16;
 function invoiceForm16(){if(!canAction('quote'))return;openModal('<h2>สร้างใบแจ้งหนี้ / Invoice</h2><label>อ้างอิงใบเสนอราคา<select id="invQuote" onchange="loadInvoiceBuyer19()">'+db.quotes.map((q,i)=>'<option value="'+i+'">'+esc(q.id+' · '+q.customer)+'</option>').join('')+'</select></label><div id="invoiceBuyer19"></div><label>บริษัทผู้ขาย<select id="invCompany">'+opts(companies,A)+'</select></label><label>วันที่ครบกำหนด<input type="date" id="invDue" value="'+todayISO()+'"></label><button class="primary" onclick="saveInvoice16()">บันทึกใบแจ้งหนี้</button>');loadInvoiceBuyer19()}
 function saveInvoice16(){if(!canAction('quote'))return;let q=db.quotes[Number(val16('invQuote'))],due=val16('invDue');if(!q||!due)return toast('เลือกใบเสนอราคาและวันที่');if(!validBuyer19(invoiceName19,invoiceBuyerData19))return;let d={...q,customer:invoiceName19,buyer:{...invoiceBuyerData19},id:'INV-'+Date.now(),quote:q.id,company:val16('invCompany'),due,date:date()};db.invoices.push(d);save();closeModal();render();showDoc(d,'invoice')}
