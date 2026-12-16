@@ -145,7 +145,7 @@
     busy=true;dirty=false;badge('saving');
     try{
       var now=currentSnapshot(),upserts={},deletes={},state=[];
-      Object.keys(now.arrays).concat(Object.keys(base.arrays)).forEach(function(name){
+      Array.from(new Set(Object.keys(now.arrays).concat(Object.keys(base.arrays)))).forEach(function(name){
         var a=now.arrays[name]||{},b=base.arrays[name]||{},t=tableFor(name);
         for(var k in a)if(a[k]!==b[k]){var row={key:k,data:JSON.parse(a[k])};if(t==='other_records')row.collection=name;(upserts[t]=upserts[t]||[]).push(row)}
         for(var d in b)if(!(d in a))((deletes[t]=deletes[t]||{})[name]=deletes[t][name]||[]).push(d);
