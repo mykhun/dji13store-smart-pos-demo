@@ -17,6 +17,9 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: vercel-production
+      url: https://dji13store-smart-pos-demo.vercel.app/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
