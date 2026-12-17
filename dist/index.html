@@ -2383,7 +2383,7 @@ function salesPaper(d,type,copy=false,renderOnly=false){
     ['รวมเป็นเงินก่อน VAT',money(base)],['VAT '+(d.vatRate??7)+'%',money(vat)]];
   const receiptTerms=taxInvoice||receipt?[
     t17('• สินค้าซื้อแล้วไม่รับเปลี่ยนคืน (Non-Refundable Product)','• Non-Refundable Product'),
-    t17('• ติดต่อขอแก้ไขใบกำกับภาษีภายใน ____ วัน','• Contact us within ____ days to request a tax invoice correction.'),
+    t17('• ติดต่อขอแก้ไขใบกำกับภาษีภายใน 7 วัน','• Contact us within 7 days to request a tax invoice correction.'),
     t17('• การชำระโดยเช็ค ใบเสร็จจะสมบูรณ์ต่อเมื่อธนาคารเรียกเก็บเงินตามเช็คเรียบร้อยแล้ว',
       '• For cheque payments, this receipt is valid once the cheque has cleared.')
   ]:[];
