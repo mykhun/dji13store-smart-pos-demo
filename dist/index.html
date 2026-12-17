@@ -1616,6 +1616,7 @@ Object.assign(thToEn16, {
   "ข้อมูลฐานภาษีหรือ VAT ไม่ครบ": "Taxable amount or VAT is missing.",
   "คืนสินค้าและยังไม่มีใบลดหนี้ในระบบ": "Return recorded. Credit note pending.",
   "ยกเลิกบิลและยังไม่มีใบลดหนี้ในระบบ": "Sale voided. Credit note pending.",
+  "บิลขายที่ยกเลิกและยังไม่มีใบลดหนี้ถูกตัดจากยอดสรุป บิลที่มีใบลดหนี้ใช้วันที่ตามเอกสาร ภาษีซื้อคิดจากใบรับเข้าที่ยังใช้งาน": "Voided sales without a credit note are excluded. Sales and credit notes already linked retain their document dates. Input VAT comes from active goods receipts.",
   "ข้อมูลเดือนยื่นภาษี ฐานภาษี หรือ VAT ซื้อไม่ครบ": "Tax month, taxable amount or input VAT is missing.",
   "ภาษีขายจัดตามวันที่เอกสารขายและใบลดหนี้ ภาษีซื้อจัดตามเดือนยื่นภาษีบนใบรับสินค้า": "Output VAT follows the dates on sales documents and credit notes. Input VAT follows the tax month on each goods receipt.",
   "ยอด VAT สุทธิ = ภาษีขาย − ภาษีซื้อ แยกตามสกุลเงิน ใบรับสินค้าเงินต่างประเทศใช้เรตที่บันทึกไว้เมื่อสกุลเงินฐานเป็น THB": "Net VAT equals output VAT minus input VAT, grouped by currency. Foreign-currency receipts use the recorded rate when the base currency is THB.",
@@ -3980,7 +3981,10 @@ function vatReportRows(){
       number,sourceId:original,name:record.customer||'',taxId:String(record.buyer?.tax||''),
       base:money17(sign*base),vat:money17(sign*vat),total:money17(sign*Number(record.amount||0))});
   };
-  for(const sale of sales)addOutput(sale,sale.id,'',1);
+  const salesWithCredit=new Set(credits.map(note=>note.sourceId).filter(Boolean));
+  for(const sale of sales){
+    if(!sale.voided||salesWithCredit.has(sale.id))addOutput(sale,sale.id,'',1);
+  }
   for(const note of credits)addOutput(note,note.id,note.sourceId||'',-1);
   const creditedReturns=new Set(credits.map(note=>note.returnId).filter(Boolean));
   const creditedVoids=new Set(credits.filter(note=>!note.returnId).map(note=>note.sourceId));
@@ -3992,13 +3996,15 @@ function vatReportRows(){
       reviews.push([month,sale.company,sale.branch,sale.id,'คืนสินค้าและยังไม่มีใบลดหนี้ในระบบ']);
   }
   for(const sale of sales){
-    const month=isoDay18({timestamp:sale.voided?.at}).slice(0,7);
-    if(inPeriod(month)&&!creditedVoids.has(sale.id))
-      reviews.push([month,sale.company,sale.branch,sale.id,'ยกเลิกบิลและยังไม่มีใบลดหนี้ในระบบ']);
+    if(!sale.voided||creditedVoids.has(sale.id))continue;
+    const voidMonth=isoDay18({timestamp:sale.voided.at}).slice(0,7);
+    const month=inPeriod(voidMonth)?voidMonth:dateOf(sale).slice(0,7);
+    if(inPeriod(month))reviews.push([month,sale.company,sale.branch,sale.id,'ยกเลิกบิลและยังไม่มีใบลดหนี้ในระบบ']);
   }
   const input=[];
   for(const receipt of goodsReceipts()){
-    if(!inScope(receipt)||!scope24(receipt)||receipt.taxable===false||receipt.vatType==='exempt')continue;
+    if(!inScope(receipt)||!scope24(receipt)||receipt.voided||
+      ['voided','cancelled','canceled'].includes(receipt.status)||receipt.taxable===false||receipt.vatType==='exempt')continue;
     const day=dateOf(receipt),taxPeriod=receipt.taxPeriod||'',month=taxPeriod||day.slice(0,7);
     if(!inPeriod(month))continue;
     if(!taxPeriod||!Number.isFinite(receipt.vat)||!Number.isFinite(receipt.base)){
@@ -4033,6 +4039,7 @@ const monthlyVatHeaders=['เดือนภาษี','บริษัท','ส
 function monthlyVatNotes(){
   return [
     'ภาษีขายจัดตามวันที่เอกสารขายและใบลดหนี้ ภาษีซื้อจัดตามเดือนยื่นภาษีบนใบรับสินค้า',
+    'บิลขายที่ยกเลิกและยังไม่มีใบลดหนี้ถูกตัดจากยอดสรุป บิลที่มีใบลดหนี้ใช้วันที่ตามเอกสาร ภาษีซื้อคิดจากใบรับเข้าที่ยังใช้งาน',
     'ยอด VAT สุทธิ = ภาษีขาย − ภาษีซื้อ แยกตามสกุลเงิน ใบรับสินค้าเงินต่างประเทศใช้เรตที่บันทึกไว้เมื่อสกุลเงินฐานเป็น THB',
     'ใช้ตัวกรองบริษัท สาขา และเดือนภาษีด้านบน ยอดที่ข้อมูลภาษีไม่ครบหรือยังไม่มีใบลดหนี้แสดงในรายการรอตรวจสอบ',
   ];
