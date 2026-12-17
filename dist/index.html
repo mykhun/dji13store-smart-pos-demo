@@ -1496,6 +1496,62 @@ Object.assign(thToEn16, {
   "ใช้ตัวกรองบริษัท สาขา และเดือนภาษีด้านบน ยอดที่ข้อมูลภาษีไม่ครบหรือยังไม่มีใบลดหนี้แสดงในรายการรอตรวจสอบ": "Use the company, branch and tax month filters above. Check incomplete tax records and pending credit notes in Needs review.",
   "ใน Excel มีสรุปตามบริษัทและสกุลเงิน รายการภาษีขายพร้อมเลขใบลดหนี้ และข้อมูลการชำระแยกตามบิล วันที่รายการปรับยอดใน POS กับวันที่ออกใบลดหนี้อาจต่างกัน ให้ใช้วันที่ในเอกสารภาษีของจริงเมื่อลงบัญชี": "Excel includes totals by company and currency, output VAT with credit note numbers, and payments by bill. POS adjustments and credit notes can have different dates. Use the date on the actual tax document when posting to your accounts."
 });
+Object.assign(thToEn16, {
+  "คืนสินค้าและบิลยกเลิกแสดงในวันที่บันทึกกลับรายการ ตัวเลข VAT คืนสินค้าปันส่วนจาก VAT ของบิลเดิม รายรับอื่นแสดงแยก เพราะรายการต้นทางยังไม่มีข้อมูล VAT และต้นทุน ใบเสนอราคาและใบวางบิลไม่ถูกนำมารวมยอดขาย": "Returns and voided sales appear on the date of reversal. Return VAT is allocated from the original sale. Other income is shown separately because its source records lack VAT and cost data. Quotations and billing notes are excluded from sales totals.",
+  "ยอดขายก่อน VAT": "Sales before VAT",
+  "คืน / ยกเลิกก่อน VAT": "Returns / voids before VAT",
+  "คืนและยกเลิกก่อน VAT": "Returns and voids before VAT",
+  "ขายสุทธิก่อน VAT": "Net sales before VAT",
+  "VAT ขายสุทธิ": "Net output VAT",
+  "ภาษีขายสุทธิ": "Net output VAT",
+  "ยอดขายสุทธิรวม VAT": "Net sales incl. VAT",
+  "ต้นทุนขายสุทธิ": "Net cost of sales",
+  "ต้นทุนสุทธิ": "Net cost",
+  "ฐานภาษีสุทธิ": "Net taxable amount",
+  "ต้นทุน": "Cost",
+  "เลขบิล": "Bill number",
+  "เอกสารซื้อและรับเข้า": "Purchase documents",
+  "สินค้ารับเข้า": "Received items",
+  "สถานะใบสั่งซื้อ": "Purchase order status",
+  "เลขบิลผู้จำหน่าย / PI-PO": "Supplier bill / PI-PO",
+  "อ้างอิง PI-PO": "PI-PO reference",
+  "เวลาไทย": "Thailand time",
+  "จำนวนตามเอกสาร": "Document quantity",
+  "จำนวนรับสะสมของ PI-PO": "Cumulative PI-PO receipts",
+  "ยอดรวมรับจริง": "Received total",
+  "สินค้า / บริการ": "Product / service",
+  "ส่วนลด %": "Discount %",
+  "ประเภทรายการ": "Line type",
+  "ที่อยู่ออกบิล": "Billing address",
+  "วันที่บันทึกใน POS": "POS posting date",
+  "เลขเอกสาร POS": "POS document number",
+  "เลขบิลเดิม": "Original bill number",
+  "เลขใบลดหนี้": "Credit note number",
+  "วันที่ใบลดหนี้": "Credit note date",
+  "เหตุผลปรับยอด": "Adjustment reason",
+  "ยอดชำระที่บันทึก": "Amount paid",
+  "ยอดค้างปัจจุบัน": "Outstanding balance",
+  "อ้างอิงการชำระ": "Payment reference",
+  "วันที่รับชำระที่บันทึก": "Payment date",
+  "สถานะบิล": "Bill status",
+  "กลับรายการบิลยกเลิก": "Void reversal",
+  "ชื่อลูกค้า / บริษัท": "Customer / company",
+  "ช่องทางชำระ": "Payment method",
+  "ยอดตามเอกสาร": "Document total",
+  "ยอดรวม VAT": "Total incl. VAT",
+  "ยอดก่อน VAT": "Before VAT",
+  "ค้างชำระ": "Unpaid",
+  "เลขที่ใบแจ้งหนี้": "Invoice number",
+  "อ้างอิงใบแจ้งหนี้": "Invoice reference",
+  "ชื่อผู้ใช้ (ใช้เข้าสู่ระบบ)": "Sign-in username",
+  "เปลี่ยนชื่อผู้ใช้ไม่ได้": "The username cannot be changed",
+  "เช่น somchai (a-z 0-9 . _ -)": "e.g. somchai (a-z, 0-9, . _ -)",
+  "รายงานรายได้": "Revenue report",
+  "บริการ": "Service"
+});
+Object.assign(thToEn16,{
+  'ประเภทบิล':'Bill type','เลขอ้างอิงใบแจ้งหนี้':'Invoice reference','หมายเหตุ':'Notes','วันครบกำหนด':'Due date',
+});
 const englishPatterns16=[
   [/^(\d+) สิทธิ์$/, count=>count+(count==='1'?' permission':' permissions')],
   [/^มีรายการรอตรวจสอบ (\d+) รายการ ดูรายละเอียดใน Excel$/, count=>count+(count==='1'?' item needs':' items need')+' review. See details in Excel.'],
@@ -3726,7 +3782,7 @@ function refreshRevenueExcel(){
     })):'<p role="status">'+(entries?t17('ไม่พบรายการ','No entries found'):t17('เวลาเริ่มต้นต้องมาก่อนเวลาสิ้นสุด','Start time must precede end time'))+'</p>';
 }
 function appendExcelSheet(book,name,headers,rows,widths){
-  const sheet=XLSX.utils.aoa_to_sheet([headers,...rows]);
+  const sheet=XLSX.utils.aoa_to_sheet([lang16==='en'?headers.map(translateText16):headers,...rows]);
   sheet['!cols']=widths.map(wch=>({wch}));
   sheet['!autofilter']={ref:sheet['!ref']};
   XLSX.utils.book_append_sheet(book,sheet,name);
@@ -3735,7 +3791,7 @@ function appendSaleItemSheet(book,sales,includeEmpty=false){
   const rows=sales.flatMap(sale=>(sale.lines||[]).map(line=>
     [sale.id,line.sku||'',line.name||'',(line.soldSerials||[]).join(', '),Number(line.qty)||0,
       Number(line.price)||0,Number(line.discountPct)||0,Number(line.netAmount??unitLineRevenue(line))||0,sale.currency||'THB',
-      sale.company||'',sale.branch||'',sale.customer||'',line.service?'บริการ':'สินค้า',line.note||'']));
+      sale.company||'',sale.branch||'',sale.customer||'',line.service?t17('บริการ','Service'):t17('สินค้า','Product'),line.note||'']));
   if(rows.length||includeEmpty)appendExcelSheet(book,t17('รายการสินค้า','Line items'),
     ['เลขบิล','SKU','สินค้า / บริการ','SN / IMEI','จำนวน','ราคาต่อหน่วย','ส่วนลด %','ยอดสุทธิ','สกุลเงิน',
       'บริษัท','สาขา','ลูกค้า','ประเภทรายการ','หมายเหตุ'],
@@ -3790,10 +3846,10 @@ function saveRevenueExcel(event){
   if(financial.length)addSheet(t17('รายบิล','Transactions'),[t17('วันและเวลา (ไทย)','Date and time (Thailand)'),...revenueHeaders,...customerColumns],
     financial.map(d=>{
       const sale=salesById.get(d.sourceSale||d.id),buyer=sale?.buyer||{};
-      return [d.at?time18({timestamp:d.at}):'',d.day,d.id,d.kind,d.company+' / '+d.branch,
+      return [d.at?time18({timestamp:d.at}):'',d.day,d.id,translateText16(d.kind),d.company+' / '+d.branch,
         d.center,d.seller,d.payment,d.currency,d.gross,d.base,d.vat,d.cost,d.base===null?null:money17(d.base-d.cost),
         sale?.customer||'',String(buyer.phone||''),String(buyer.tax||''),buyer.email||'',buyer.address||'',
-        sale?.billType||'',sale?(sale.voided?'ยกเลิก':isUnpaidCreditSale(sale)?'ค้างชำระ':'ชำระแล้ว'):'',
+        sale?.billType||'',sale?(sale.voided?t17('ยกเลิก','Voided'):isUnpaidCreditSale(sale)?t17('ค้างชำระ','Unpaid'):t17('ชำระแล้ว','Paid')):'',
         sale?.due||'',sale?.invoiceRef||''];
     }),[26,14,31,23,28,22,22,17,11,17,17,14,17,17,32,20,24,30,48,16,17,17,28]);
   const saleIds=new Set(financial.filter(d=>d.kind==='ขายสินค้า').map(d=>d.id));
@@ -3845,7 +3901,7 @@ function appendRevenueAccountingSheets(book,entries,salesById,selectedSales){
       const sale=salesById.get(row.sourceSale||row.id);
       const credit=row.kind==='คืนสินค้า'?credits.get('return:'+row.id):
         row.kind==='กลับรายการบิลยกเลิก'?credits.get('void:'+row.id):null;
-      return [row.day,row.kind,row.id,row.sourceSale||row.id,credit?.id||'',credit?(credit.isoDate||isoDay18(credit)||credit.date||''):'',
+      return [row.day,translateText16(row.kind),row.id,row.sourceSale||row.id,credit?.id||'',credit?(credit.isoDate||isoDay18(credit)||credit.date||''):'',
         row.company,row.branch,sale?.customer||'',String(sale?.buyer?.tax||''),row.currency,row.base,row.vat,row.gross,row.reason];
     }),[18,26,30,30,30,18,18,18,30,22,12,18,16,18,44]);
   appendExcelSheet(book,t17('ชำระเงินตามบิล','Bill payment allocation'),
@@ -3859,7 +3915,7 @@ function appendRevenueAccountingSheets(book,entries,salesById,selectedSales){
         [{method:sale.payment,amount:sale.amount,at:stamp18(sale)}];
       return parts.map((part,index)=>[sale.id,sale.company||'',sale.branch||'',sale.customer||'',sale.due||'',
         part.method||'',sale.currency||'THB',Number(part.amount)||0,index===0?outstanding:null,part.reference||'',
-        part.at?time18({timestamp:part.at}):'',sale.voided?'ยกเลิก':outstanding?'ค้างชำระ':'ชำระแล้ว']);
+        part.at?time18({timestamp:part.at}):'',sale.voided?t17('ยกเลิก','Voided'):outstanding?t17('ค้างชำระ','Unpaid'):t17('ชำระแล้ว','Paid')]);
     }),[30,18,18,30,18,20,12,22,22,28,27,18]);
 }
 function unitLineRevenue(line){
@@ -3867,9 +3923,9 @@ function unitLineRevenue(line){
 }
 function exportRevenueReport(){
   if(!canAction('export'))return;
-  const rows=revenueEntries().map(d=>[d.day,d.id,d.kind,d.company+' / '+d.branch,d.center,d.seller,d.payment,d.currency,
+  const rows=revenueEntries().map(d=>[d.day,d.id,translateText16(d.kind),d.company+' / '+d.branch,d.center,d.seller,translateText16(d.payment||''),d.currency,
     d.gross,d.base,d.vat,d.cost,d.base===null?null:money17(d.base-d.cost)]);
-  const csv=[revenueHeaders,...rows].map(row=>row.map(value=>{
+  const csv=[lang16==='en'?revenueHeaders.map(translateText16):revenueHeaders,...rows].map(row=>row.map(value=>{
     let cell=String(value??'');
     if(typeof value==='string'&&/^[\s]*[=+@-]/.test(cell))cell="'"+cell;
     return '"'+cell.replaceAll('"','""')+'"';
@@ -3889,13 +3945,14 @@ render=function(){
   const [link,...duplicates]=links;
   if(link){
     const icon=link.querySelector('.nav-symbol29');
-    if(icon)link.replaceChildren(icon,document.createTextNode('รายงานรายได้'));
-    else link.textContent='รายงานรายได้';
+    const label=t17('รายงานรายได้','Revenue report');
+    if(icon)link.replaceChildren(icon,document.createTextNode(label));
+    else link.textContent=label;
     link.classList.toggle('active',['reports','income'].includes(page));
     duplicates.forEach(b=>b.remove());
     if(['reports','income'].includes(page)){
       const chip=document.querySelector('.module-chip29');
-      if(chip)chip.textContent='รายงานรายได้';
+      if(chip)chip.textContent=label;
     }
   }
 };
@@ -6082,12 +6139,27 @@ const workspaceNavIcons={
   customers30:['pink','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 6 0 0 1 14 0z'],
   fulfillment:['purple','M3 6h11v11H3zM14 10h4l3 3v4h-7m-6 0a2 2 0 1 1-4 0m15 0a2 2 0 1 1-4 0'],
 };
+const workspaceNavOrder=[
+  'dashboard','revenue','pos','docs','inventory','reservations','fulfillment',
+  'vendors','customers30','retailOps','controlOps','transfer','settings',
+];
+function workspaceNavKey(button){
+  const route=button.getAttribute('onclick')?.match(/nav\('([^']+)'\)/)?.[1];
+  return button.id==='inventoryNav'?'inventory':button.id==='settingsGroupNav'?'settings':
+    ['income','reports'].includes(route)?'revenue':route;
+}
+function orderWorkspaceNavigation(){
+  const nav=sideMenu.querySelector('nav');
+  const buttons=[...nav.children];
+  for(const key of workspaceNavOrder){
+    const button=buttons.find(item=>workspaceNavKey(item)===key);
+    if(button)nav.append(button);
+  }
+}
 function applyWorkspaceIcon(button){
   const icon=button.querySelector('.nav-symbol29');
   if(!icon)return;
-  const route=button.getAttribute('onclick')?.match(/nav\('([^']+)'\)/)?.[1];
-  const key=button.id==='inventoryNav'?'inventory':button.id==='settingsGroupNav'?'settings':
-    ['income','reports'].includes(route)?'revenue':route;
+  const key=workspaceNavKey(button);
   const [tone,path]=workspaceNavIcons[key]||workspaceNavIcons.fulfillment;
   button.dataset.iconTone=tone;
   icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '+
@@ -6096,7 +6168,8 @@ function applyWorkspaceIcon(button){
 function labelNavButtons(){
   sideMenu.querySelectorAll('nav button').forEach(button=>{
     const labels=[...button.childNodes].filter(node=>node.nodeType===Node.TEXT_NODE);
-    const label=labels.map(node=>node.textContent).join('').trim();
+    const label=workspaceNavKey(button)==='vendors'&&lang16==='en'?'Vendor registry':
+      labels.map(node=>node.textContent).join('').trim();
     if(!label)return;
     const text=document.createElement('span');
     text.className='side-menu-label';
@@ -6241,6 +6314,7 @@ render=function(){
   renderWithSideMenu();
   addWorkspaceBackButton();
   syncSideMenu();
+  orderWorkspaceNavigation();
   labelNavButtons();
   document.getElementById('textSizeControls').setAttribute('aria-label',t17('ขนาดตัวอักษร','Text size'));
   document.getElementById('textSmaller').setAttribute('aria-label',t17('ลดขนาดตัวอักษร','Decrease text size'));

@@ -276,6 +276,7 @@
       var u=document.getElementById('uLogin');if(!u)return;
       if(u.previousSibling&&u.previousSibling.nodeType===3)u.previousSibling.textContent='ชื่อผู้ใช้ (ใช้เข้าสู่ระบบ)';
       if(i>=0){u.readOnly=true;u.title='เปลี่ยนชื่อผู้ใช้ไม่ได้'}else u.placeholder='เช่น somchai (a-z 0-9 . _ -)';
+      if(typeof translate16==='function')translate16(modal);
       if(accounts[i]&&accounts[i].id===activeId)['uRole','uStatus'].forEach(function(id){var el=document.getElementById(id);if(el)el.disabled=true});
     };
     commitUser=async function(e){
