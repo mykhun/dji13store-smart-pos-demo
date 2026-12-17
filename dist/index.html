@@ -27,6 +27,11 @@
 .paper-form .paper-settlement .doc-pair strong{white-space:nowrap}
 .paper-form .paper-words{text-align:center;border:1px solid #444;padding:1mm;margin:0 0 2mm}
 .paper-form .paper-notes{font-size:9pt;white-space:pre-line;margin-top:2mm}
+.paper-form .paper-receipt-terms{margin:0;padding:0;list-style:none}
+.paper-form .paper-receipt-terms li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0.35em}
+.paper-form .paper-receipt-terms li::before{content:"-"}
+.paper-form .paper-receipt-terms li+li{margin-top:1mm}
+.paper-form .paper-receipt-terms+div{margin-top:1mm}
 .paper-form .paper-signatures{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:6mm;gap:4mm}
 .transfer-paper .paper-items :is(th,td):last-child{text-align:left;white-space:normal;width:30%;overflow-wrap:anywhere}
 .transfer-paper .paper-items :is(th,td):nth-child(3){width:18%}
@@ -2328,11 +2333,13 @@ function paperTable(headers,rows){
     rows.map(row=>'<tr>'+row.map((cell,i)=>'<td'+(i>2?' class="doc-num"':'')+'>'+cell+'</td>').join('')+'</tr>').join('')+
     '</tbody></table>';
 }
-function paperTotal(d,amount,notes,rows){
+function paperTotal(d,amount,notes,rows,terms=[]){
   const currency=d.currency||'THB';
   return '<div class="paper-settlement"><div><div class="paper-words">'+
     esc(currency==='THB'?documentAmountWords(amount):currency+' '+docMoney21(amount,d))+'</div>'+
-    '<div class="paper-notes">'+esc(notes||'')+'</div></div><div>'+
+    '<div class="paper-notes">'+(terms.length?'<ul class="paper-receipt-terms">'+
+      terms.map(term=>'<li><span>'+esc(term)+'</span></li>').join('')+'</ul>':'')+
+    (notes?'<div>'+esc(notes)+'</div>':'')+'</div></div><div>'+
     rows.map(([k,v])=>docPair21(k,v)).join('')+
     '<div class="doc-grand">'+docPair21('รวมทั้งสิ้น',currency+' '+docMoney21(amount,d))+'</div></div></div>';
 }
@@ -2382,15 +2389,15 @@ function salesPaper(d,type,copy=false,renderOnly=false){
   const totals=delivery?[]:[['จำนวนเงิน',money(sub)],['ส่วนลด',money(Math.max(0,money17(sub-gross)))],
     ['รวมเป็นเงินก่อน VAT',money(base)],['VAT '+(d.vatRate??7)+'%',money(vat)]];
   const receiptTerms=taxInvoice||receipt?[
-    t17('• สินค้าซื้อแล้วไม่รับเปลี่ยนคืน (Non-Refundable Product)','• Non-Refundable Product'),
-    t17('• ติดต่อขอแก้ไขใบกำกับภาษีภายใน 7 วัน','• Contact us within 7 days to request a tax invoice correction.'),
-    t17('• การชำระโดยเช็ค ใบเสร็จจะสมบูรณ์ต่อเมื่อธนาคารเรียกเก็บเงินตามเช็คเรียบร้อยแล้ว',
-      '• For cheque payments, this receipt is valid once the cheque has cleared.')
+    t17('สินค้าซื้อแล้วไม่รับเปลี่ยนคืน (Non-Refundable Product)','Non-Refundable Product'),
+    t17('ติดต่อขอแก้ไขใบกำกับภาษีภายใน 7 วัน','Contact us within 7 days to request a tax invoice correction.'),
+    t17('การชำระโดยเช็ค ใบเสร็จจะสมบูรณ์ต่อเมื่อเช็คนี้ได้เรียกเก็บเงินจากธนาคารเรียบร้อยแล้ว',
+      'For cheque payments, this receipt is valid once the cheque has cleared.')
   ]:[];
   const notes=delivery?t17('ยืนยันการจ่ายสินค้าตามบิล '+source+' · มูลค่าเอกสาร 0 บาท',
     'Confirms dispatch for '+source+' · Document value: THB 0.00'):
-    [...receiptTerms,d.terms??(quote?defaultQuoteTerms28:''),isSale&&d.evidence?.name?'หลักฐานชำระเงิน: '+d.evidence.name:''].filter(Boolean).join('\n');
-  const paper=main+items+'<div class="paper-page-footer">'+paperTotal(d,gross,notes,totals)+paperSignatures(
+    [d.terms??(quote?defaultQuoteTerms28:''),isSale&&d.evidence?.name?'หลักฐานชำระเงิน: '+d.evidence.name:''].filter(Boolean).join('\n');
+  const paper=main+items+'<div class="paper-page-footer">'+paperTotal(d,gross,notes,totals,receiptTerms)+paperSignatures(
     delivery?['ผู้รับของ','ผู้ส่งของ','ผู้อนุมัติ']:quote?
       [t17('ผู้รับใบเสนอราคา','Quotation recipient'),t17('พนักงานขาย','Salesperson'),t17('ผู้มีอำนาจลงนาม','Authorized signatory')]:
       ['ผู้รับเอกสาร',invoice?'ผู้จัดทำ':'ผู้รับเงิน','ผู้มีอำนาจลงนาม'],
