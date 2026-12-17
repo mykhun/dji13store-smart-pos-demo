@@ -154,7 +154,6 @@ dialog:not(:has(.print-doc21)) h2{color:#203552}
 body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 #app:has(.pos-compact)>h1{margin:0 0 2px}
 #app:has(.pos-compact)>h1+p{margin:0 0 8px}
-#app:has(.pos-compact) .pos-branch-strip{padding:4px 10px;margin-bottom:6px}
 #app:has(.pos-compact) .pos-sale-details{padding:8px 12px;margin-bottom:8px}
 .pos-sale-details h3{margin:0 0 4px}
 .pos-sale-details .pos-context17{gap:8px 16px;justify-content:flex-start;align-items:end;padding:0}
@@ -181,7 +180,6 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   #app:has(.pos-compact){position:relative;padding-bottom:10px}
   #app:has(.pos-compact)>h1{font-size:28px;min-height:36px;margin-bottom:8px}
   #app:has(.pos-compact)>h1+p{display:none}
-  #app:has(.pos-compact) .pos-branch-strip{position:absolute;right:28px;top:9px;gap:6px;padding:2px 6px;border:0;box-shadow:none;background:none}
   .pos-sale-details .pos-context17{margin-bottom:0}
   .pos-compact .pos-payment{display:grid;grid-template-columns:1fr 1fr;gap:4px 7px}
   .pos-compact .pos-payment>:not(button){grid-column:1/-1}
@@ -459,7 +457,6 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 @media print{.paper-pdf-stage{display:none!important}}
 @media screen{
   .workspace-back{min-height:38px;margin:0 0 10px;position:relative;z-index:1}
-  body[data-module="sales"] #app:has(.workspace-back) .pos-branch-strip{top:55px}
   #modal>.dialog-back{min-height:40px;margin:0 0 8px}
   .paper-toolbar .dialog-back{pointer-events:auto;min-height:44px}
   .payment-set-note{color:#405b76;margin:0 0 12px}
@@ -616,6 +613,18 @@ body[data-module="overview"] #app > h1{color:#b42318}
 .account-menu[open] summary,.account-menu summary:hover{background:#edf2fa}
 .account-menu-actions{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-end:0;z-index:20;min-width:max-content;padding:5px;background:#fff;border:1px solid #dce5ef;border-radius:9px;box-shadow:0 8px 24px #24365124}
 .account-menu-actions button{width:100%;min-height:40px;color:#a92531}
+.pos-page-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px}
+.pos-title{min-width:0}
+.pos-title h1{margin:0;font-size:28px;color:#1d304e}
+.pos-title h1::before{content:"";display:inline-block;width:5px;height:32px;border-radius:4px;background:#0b7c70;margin-inline-end:10px;vertical-align:middle}
+.pos-title p{margin:2px 0 0}
+.pos-branch-strip,.pos-branch-status,.pos-branch-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.pos-branch-strip{margin-inline-start:auto;justify-content:flex-end}
+.pos-branch-status strong{overflow-wrap:anywhere}
+.pos-branch-actions button{min-height:44px;padding:6px 12px}
+.pos-branch-status{padding:6px 10px;border-radius:10px;background:#eef3f9}
+@media(min-width:1160px){.pos-title p{display:none}}
+@media(max-width:700px){.pos-branch-strip{margin-inline-start:0;justify-content:flex-start}.pos-title h1{font-size:25px}}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● 13 Store POS<br>v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b></div><details class="header-mascot" id="headerMascot" data-character="cat">
   <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"></span></span></summary>
   <div class="header-mascot-options">
@@ -695,7 +704,7 @@ function migrateBranches(d){
 }
 migrateBranches(db);db.income??=[];save();
 const freshBranch=fresh;fresh=function(){let d=freshBranch();migrateBranches(d);d.income=[];return d};
-function opts(values,current){return values.map(v=>'<option '+(v===current?'selected':'')+' value="'+esc(v)+'">'+esc(v)+'</option>').join('')}
+function opts(values,current){return values.map(v=>'<option '+(v===current?'selected':'')+' value="'+esc(v)+'">'+esc(branches.includes(v)?branchDisplayName(v):v)+'</option>').join('')}
 function setBranch(v){if(cart.length&&!confirm('เปลี่ยนสาขาและล้างตะกร้า?'))return render();branch=v;cart=[];discount=0;render()}
 const switchOld=switchChannel;switchChannel=function(v){switchOld(v);center=channel;render()};
 function branchQty(p,b){return sum(db.stock.filter(x=>x.sku===p.sku&&x.company===p.company&&x.branch===b).map(x=>x.qty))}
@@ -1571,9 +1580,21 @@ const englishPatterns16=[
   [/^เหตุผลการลดหนี้: (.+)$/, reason=>'Credit note reason: '+reason],
   [/^ใช้ (.+)$/, promotion=>'Apply '+promotion],
 ];
+const defaultBranchEnglishNames={'ลาดปลาเค้า':'Lat Pla Khao','ราชพฤกษ์':'Ratchaphruek'};
+function branchEnglishName(key){
+  const branch=system18.branches.find(branch=>branch.name===key);
+  return branch?.nameEnglish??defaultBranchEnglishNames[key]??'';
+}
+function branchDisplayName(key){
+  return lang16==='en'?(branchEnglishName(key)||key):key;
+}
 function translateText16(value){
   const text=value.trim();
   if(!text)return value;
+  if(lang16==='en'&&/[ก-๙]/.test(text)){
+    const localized=text.split(/(\s+[·/→]\s+)/).map(part=>branches.includes(part)?branchDisplayName(part):part).join('');
+    if(localized!==text)return value.replace(text,localized);
+  }
   const translations=lang16==='en'?thToEn16:enToTh16;
   if(Object.hasOwn(translations,text))return value.replace(text,translations[text]);
   const prefix=text.match(/^([+◫▣▤⊕⇄▧⚙▥◉◇•]+\s*)(.+)$/);
@@ -1597,7 +1618,7 @@ function translate16(root){
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   let node;
   while(node=walker.nextNode()){
-    if(node.parentElement?.closest('script, style, textarea, [data-company-identity]'))continue;
+    if(node.parentElement?.closest('script, style, textarea, [data-company-identity], [data-branch-original]'))continue;
     const previous=translatedNodes16.get(node);
     const source=previous?.rendered===node.nodeValue?previous.source:node.nodeValue;
     const rendered=translateText16(source);
@@ -2038,10 +2059,10 @@ for(let d of [...db.sales,...db.quotes,...db.invoices,...db.income]){let t=stamp
 const save18=save;save=function(){for(let d of [...db.sales,...db.quotes,...db.invoices,...db.income]){let t=stamp18(d);if(t)d.timestamp=t;d.currency??=system18.currency}save18()};
 const admin18=adminPage;let adminTab18='users';
 adminPage=function(){return adminTab18==='users'?admin18():systemPage18()};
-function systemPage18(){let locked=db.sales.length||db.quotes.length||db.invoices.length||db.income.length||db.purchases.length||db.orders.length;return heading(t17('ข้อมูลระบบ','System information'),t17('ตั้งค่าพื้นฐานของร้านและบริษัท','Configure business settings'))+'<div class="panel"><h3>'+t17('สกุลเงินและภาษี','Currency and tax')+'</h3><div class="row"><label>'+t17('สกุลเงินหลัก','Base currency')+'<select id="sysCurrency18" '+(locked?'disabled':'')+'>'+opts(['THB','USD','CNY','EUR','JPY'],system18.currency)+'</select></label><label>VAT<input value="7%" disabled></label><label>'+t17('เขตเวลา','Time zone')+'<input value="Asia/Bangkok (UTC+7)" disabled></label><button class="primary" onclick="saveCurrency18()" '+(locked?'disabled':'')+'>'+t17('บันทึก','Save')+'</button></div><p class="muted">'+t17('เปลี่ยนสกุลเงินได้ก่อนมีรายการธุรกรรมเท่านั้น ตัวเลขราคาเดิมจะไม่ถูกแปลง','Currency can change only before transactions exist. Existing price numbers are not converted.')+'</p></div><div class="panel" style="margin-top:16px"><div class="row between"><h3>'+t17('สาขา','Branches')+'</h3><button class="primary" onclick="branchForm18()">+ '+t17('เพิ่มสาขา','Add branch')+'</button></div><table><thead><tr><th>'+t17('ชื่อสาขา','Branch')+'</th><th>'+t17('รหัส','Code')+'</th><th>'+t17('ที่อยู่','Address')+'</th><th></th></tr></thead><tbody>'+system18.branches.map((b,i)=>'<tr><td>'+esc(b.name)+'</td><td>'+esc(b.code)+'</td><td>'+esc(b.address||'—')+'</td><td><button class="secondary" onclick="branchForm18('+i+')">'+t17('แก้ไข','Edit')+'</button></td></tr>').join('')+'</tbody></table></div><div class="panel" style="margin-top:16px"><h3>'+t17('บริษัทและคู่ค้า','Companies and suppliers')+'</h3>'+companies.map(c=>'<div class="line"><b>'+esc(documentSeller(c).name)+'</b><p>'+esc(documentSeller(c).address)+' · '+esc(sellers[c].tax)+' · '+esc(sellers[c].phone)+'</p><span class="badge">'+supplier[c]+'</span></div>').join('')+'</div><div class="panel" style="margin-top:16px"><h3>'+t17('ผู้ให้บริการขนส่ง','Shipping carriers')+'</h3>'+system18.carriers.map(c=>'<span class="badge">'+esc(c)+'</span> ').join('')+'<h3 style="margin-top:16px">BU / Cost Center</h3>'+centers.map(c=>'<span class="badge">'+esc(c)+'</span> ').join('')+'</div>'}
+function systemPage18(){let locked=db.sales.length||db.quotes.length||db.invoices.length||db.income.length||db.purchases.length||db.orders.length;return heading(t17('ข้อมูลระบบ','System information'),t17('ตั้งค่าพื้นฐานของร้านและบริษัท','Configure business settings'))+'<div class="panel"><h3>'+t17('สกุลเงินและภาษี','Currency and tax')+'</h3><div class="row"><label>'+t17('สกุลเงินหลัก','Base currency')+'<select id="sysCurrency18" '+(locked?'disabled':'')+'>'+opts(['THB','USD','CNY','EUR','JPY'],system18.currency)+'</select></label><label>VAT<input value="7%" disabled></label><label>'+t17('เขตเวลา','Time zone')+'<input value="Asia/Bangkok (UTC+7)" disabled></label><button class="primary" onclick="saveCurrency18()" '+(locked?'disabled':'')+'>'+t17('บันทึก','Save')+'</button></div><p class="muted">'+t17('เปลี่ยนสกุลเงินได้ก่อนมีรายการธุรกรรมเท่านั้น ตัวเลขราคาเดิมจะไม่ถูกแปลง','Currency can change only before transactions exist. Existing price numbers are not converted.')+'</p></div><div class="panel" style="margin-top:16px"><div class="row between"><h3>'+t17('สาขา','Branches')+'</h3><button class="primary" onclick="branchForm18()">+ '+t17('เพิ่มสาขา','Add branch')+'</button></div><table><thead><tr><th>'+t17('ชื่อสาขา','Branch')+'</th><th>'+t17('ชื่อสาขาภาษาอังกฤษ','English branch name')+'</th><th>'+t17('รหัส','Code')+'</th><th>'+t17('ที่อยู่','Address')+'</th><th></th></tr></thead><tbody>'+system18.branches.map((b,i)=>'<tr><td data-branch-original>'+esc(b.name)+'</td><td>'+esc(branchEnglishName(b.name)||'—')+'</td><td>'+esc(b.code)+'</td><td>'+esc(b.address||'—')+'</td><td><button class="secondary" onclick="branchForm18('+i+')">'+t17('แก้ไข','Edit')+'</button></td></tr>').join('')+'</tbody></table></div><div class="panel" style="margin-top:16px"><h3>'+t17('บริษัทและคู่ค้า','Companies and suppliers')+'</h3>'+companies.map(c=>'<div class="line"><b>'+esc(documentSeller(c).name)+'</b><p>'+esc(documentSeller(c).address)+' · '+esc(sellers[c].tax)+' · '+esc(sellers[c].phone)+'</p><span class="badge">'+supplier[c]+'</span></div>').join('')+'</div><div class="panel" style="margin-top:16px"><h3>'+t17('ผู้ให้บริการขนส่ง','Shipping carriers')+'</h3>'+system18.carriers.map(c=>'<span class="badge">'+esc(c)+'</span> ').join('')+'<h3 style="margin-top:16px">BU / Cost Center</h3>'+centers.map(c=>'<span class="badge">'+esc(c)+'</span> ').join('')+'</div>'}
 function saveCurrency18(){if(!allowed('admin')||db.sales.length||db.quotes.length||db.invoices.length||db.income.length||db.purchases.length||db.orders.length)return toast('ไม่สามารถเปลี่ยนสกุลเงินเมื่อมีธุรกรรมแล้ว');let c=val16('sysCurrency18');if(!['THB','USD','CNY','EUR','JPY'].includes(c))return;system18.currency=c;saveSystem18();render();toast('บันทึกแล้ว')}
-function branchForm18(i=-1){if(!allowed('admin'))return;let b=system18.branches[i]||{name:'',code:'',address:''};openModal('<h2>'+t17('ข้อมูลสาขา','Branch details')+'</h2><label>'+t17('ชื่อสาขา','Branch name')+'<input id="branchName18" value="'+esc(b.name)+'" '+(i>=0?'disabled':'')+'></label><label>'+t17('รหัสสาขา','Branch code')+'<input id="branchCode18" value="'+esc(b.code)+'"></label><label>'+t17('ที่อยู่','Address')+'<textarea id="branchAddr18">'+esc(b.address)+'</textarea></label><button class="primary" onclick="saveBranch18('+i+')">'+t17('บันทึก','Save')+'</button>')}
-function saveBranch18(i){if(!allowed('admin'))return;let name=val16('branchName18').trim(),code=normalized(val16('branchCode18')),address=val16('branchAddr18').trim();if(!name||! /^[A-Z0-9_-]{1,15}$/.test(code)||system18.branches.some((b,j)=>j!==i&&(b.name===name||b.code===code)))return toast('ตรวจสอบชื่อและรหัสสาขาไม่ซ้ำ');if(i>=0){system18.branches[i]={...system18.branches[i],code,address}}else{let n=branches.length;system18.branches.push({name,code,address});branches.push(name);let records=[...db.stock];for(let p of records.filter(p=>p.branch===branches[0]))db.stock.push({...p,id:p.id.replace(/-B\d+$/,'')+'-B'+n,branch:name,qty:0,serials:[]});save()}saveSystem18();closeModal();render();toast('บันทึกสาขาแล้ว')}
+function branchForm18(i=-1){if(!allowed('admin'))return;let b=system18.branches[i]||{name:'',code:'',address:''};openModal('<h2>'+t17('ข้อมูลสาขา','Branch details')+'</h2><label>'+t17('ชื่อสาขา','Branch name')+'<input id="branchName18" value="'+esc(b.name)+'" '+(i>=0?'disabled':'')+'></label><label>'+t17('ชื่อสาขาภาษาอังกฤษ','English branch name')+'<input id="branchNameEn18" maxlength="100" lang="en" value="'+esc(branchEnglishName(b.name))+'"></label><label>'+t17('รหัสสาขา','Branch code')+'<input id="branchCode18" value="'+esc(b.code)+'"></label><label>'+t17('ที่อยู่','Address')+'<textarea id="branchAddr18">'+esc(b.address)+'</textarea></label><button class="primary" onclick="saveBranch18('+i+')">'+t17('บันทึก','Save')+'</button>')}
+function saveBranch18(i){if(!allowed('admin'))return;let name=val16('branchName18').trim(),code=normalized(val16('branchCode18')),address=val16('branchAddr18').trim(),nameEnglish=val16('branchNameEn18').trim();if(nameEnglish&&(!/\p{Script=Latin}/u.test(nameEnglish)||/[ก-๙]/.test(nameEnglish)||nameEnglish.length>100))return toast(t17('กรุณากรอกชื่อสาขาภาษาอังกฤษ','Enter the branch name in English'));if(!name||! /^[A-Z0-9_-]{1,15}$/.test(code)||system18.branches.some((b,j)=>j!==i&&(b.name===name||b.code===code)))return toast('ตรวจสอบชื่อและรหัสสาขาไม่ซ้ำ');if(i>=0){system18.branches[i]={...system18.branches[i],code,address,nameEnglish}}else{let n=branches.length;system18.branches.push({name,code,address,nameEnglish});branches.push(name);let records=[...db.stock];for(let p of records.filter(p=>p.branch===branches[0]))db.stock.push({...p,id:p.id.replace(/-B\d+$/,'')+'-B'+n,branch:name,qty:0,serials:[]});save()}saveSystem18();closeModal();render();toast('บันทึกสาขาแล้ว')}
 let carrierChoice18='';
 function carrierSelect18(current,handler){let known=system18.carriers.includes(current)?current:current?'อื่นๆ':'';return '<select onchange="'+handler+'"><option value="">'+t17('เลือกขนส่ง','Choose carrier')+'</option>'+opts(system18.carriers,known)+'</select>'}
 const pos18=pos;pos=function(){let html=pos18();if(saleMode==='จัดส่ง'){let current=delivery.carrier||'';let old=field(t17('ขนส่ง','Carrier'),delivery.carrier,'delivery.carrier=this.value');html=html.replace(old,'<label>'+t17('ขนส่ง','Carrier')+carrierSelect18(current,'delivery.carrier=this.value;delivery.otherCarrier=this.value===\'อื่นๆ\';render()')+'</label>'+((delivery.otherCarrier||current&&!system18.carriers.includes(current)||current==='อื่นๆ')?field(t17('ชื่อขนส่งอื่นๆ','Other carrier'),current==='อื่นๆ'?'':current,'delivery.carrier=this.value;delivery.otherCarrier=true'):''))}return html};
@@ -4714,11 +4735,14 @@ pos=function(){
     '<span class="pos-shift-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg></span>'+
     t17('จัดการกะ','Manage shift')+'<small class="pos-shift-state" data-open="'+Boolean(ownShift&&posShiftsEnabled())+'">'+state+'</small></button>':'';
   if(!branch&&!shiftButton)return html;
-  return '<div class="panel row between pos-branch-strip">'+
-    (branch?'<div>'+esc(branch)+' · '+operationsStatus(branchIsOpen(branch))+'</div>':'')+
-    '<div class="row pos-branch-actions">'+
+  const cut=html.indexOf('<div class="panel pos-sale-details">');
+  if(cut<0)return html;
+  return '<div class="pos-page-heading"><div class="pos-title">'+html.slice(0,cut)+'</div>'+
+    '<div class="pos-branch-strip">'+
+    (branch?'<div class="pos-branch-status"><strong>'+esc(branchDisplayName(branch))+'</strong>'+operationsStatus(branchIsOpen(branch))+'</div>':'')+
+    '<div class="pos-branch-actions">'+
     (branch&&canOperateBranch(branch)?btn24(t17('จัดการสาขา','Manage branch'),"nav('branchOperations')"):'')+
-    shiftButton+'</div></div>'+html;
+    shiftButton+'</div></div></div>'+html.slice(cut);
 };
 
 /* Stock on hand at the end of a selected minute, in the store's time zone. */
