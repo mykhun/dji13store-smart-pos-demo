@@ -1014,7 +1014,7 @@ let accounts=[];try{accounts=JSON.parse(localStorage.getItem(accessKey)||'[]')}c
 let activeId=sessionStorage.getItem(sessionKey)||'', authBusy=false;
 const extraRights=[['sell','ยืนยันการขาย / Checkout'],['quote','สร้างใบเสนอราคา / Quotation'],['sku','สร้าง SKU'],['order','สร้าง PI / PO'],['receive','รับสินค้าจาก PI / PO'],['cn','ปิดยอด CN / Credit note'],['intertrade','ซื้อขายระหว่างบริษัท'],['send','ส่งโอนระหว่างสาขา'],['receiveMove','รับโอนปลายทาง'],['reserve','บันทึกและแก้ไขการจอง'],['fulfill','แก้ไขสถานะชำระและส่งมอบ'],['tracking','แก้ไข Tracking'],['incomeWrite','บันทึกรายรับ'],['export','ส่งออกข้อมูล']];
 const permissions=[...pages.filter(p=>p[0]!=='settings').map(p=>[p[0],p[2]]),...extraRights];
-function currentUser(){return accounts.find(a=>a.id===activeId&&a.enabled)}
+function currentUser(){return accounts.find(a=>a.id===activeId&&a.enabled&&!a.archived)}
 function allowed(k){let u=currentUser();return !!u&&(u.role==='admin'||(k!=='settings'&&k!=='admin'&&u.rights.includes(k)))}
 function saveAccounts(){localStorage.setItem(accessKey,JSON.stringify(accounts))}
 function newId(){return crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')}
@@ -1023,10 +1023,72 @@ const authInput=(id,label,type='text',value='',required=true)=>'<label>'+label+'
 function showAuth(){document.getElementById('nav').innerHTML='';document.getElementById('userBar').innerHTML='<span class="muted">ไม่ได้เข้าสู่ระบบ</span>';let setup=!accounts.length;app.innerHTML='<div class="panel auth-card"><span class="badge">SMART POS • V1.20</span><h1 style="margin-top:16px">'+(setup?'ตั้งค่าผู้ดูแลครั้งแรก':'เข้าสู่ระบบ / Sign in')+'</h1><p>'+(setup?'สร้างบัญชี Admin สำหรับเบราว์เซอร์นี้':'ใช้บัญชีที่ผู้ดูแลสร้างให้')+'</p><form onsubmit="authenticate(event)">'+(setup?authInput('authName','ชื่อผู้ดูแล / Display name'):'')+authInput('authUser','Username')+authInput('authPass','Password','password')+(setup?authInput('authConfirm','ยืนยันรหัสผ่าน','password'):'')+'<button class="primary w" style="margin-top:12px">'+(setup?'สร้างบัญชี Admin':'เข้าสู่ระบบ')+'</button></form></div>'}
 async function authenticate(e){e.preventDefault();if(authBusy)return;let user=document.getElementById('authUser').value.trim().toLowerCase(),pw=document.getElementById('authPass').value;authBusy=true;try{if(!accounts.length){let name=document.getElementById('authName').value.trim();if(!name||! /^[a-z0-9_.-]{3,40}$/.test(user)||pw.length<8||pw!==document.getElementById('authConfirm').value)return toast('Username อย่างน้อย 3 ตัวอักษร และรหัสผ่านอย่างน้อย 8 ตัว ต้องตรงกัน');let a={id:newId(),name,user,role:'admin',enabled:true,rights:[],salt:newId()};a.hash=await hashPassword(pw,a.salt);accounts.push(a);saveAccounts();activeId=a.id}else{let a=accounts.find(x=>x.user===user&&x.enabled);if(!a||await hashPassword(pw,a.salt)!==a.hash)return toast('Username หรือ Password ไม่ถูกต้อง หรือบัญชีถูกปิด');activeId=a.id}sessionStorage.setItem(sessionKey,activeId);page=allowed('dashboard')?'dashboard':permissions.find(([k])=>allowed(k))?.[0]||'none';render()}catch(err){toast('ไม่สามารถเข้าสู่ระบบได้ กรุณาตรวจสอบเบราว์เซอร์')}finally{authBusy=false}}
 function logout(){activeId='';sessionStorage.removeItem(sessionKey);cart=[];discount=0;customer='';buyer={};delivery={};evidence=null;draftQuote=[];closeModal();render()}
-function adminPage(){return heading('User Management / จัดการผู้ใช้','สร้างบัญชี เปิด/ปิด และกำหนดสิทธิ์แยกรายบุคคล')+'<div class="grid" style="margin-bottom:16px"><div class="panel"><p>บัญชีทั้งหมด</p><div class="money">'+accounts.length+'</div></div><div class="panel"><p>เปิดใช้งาน</p><div class="money">'+accounts.filter(a=>a.enabled).length+'</div></div><div class="panel"><p>ปิดใช้งาน</p><div class="money">'+accounts.filter(a=>!a.enabled).length+'</div></div></div><div class="panel scroll"><div class="row between"><h3>Users / บัญชีผู้ใช้</h3><button class="primary" onclick="userEditor()">+ สร้าง User</button></div><table><thead><tr><th>ชื่อ</th><th>Username</th><th>Role</th><th>สถานะ</th><th>สิทธิ์</th><th></th></tr></thead><tbody>'+accounts.map((a,i)=>'<tr><td>'+esc(a.name)+'</td><td>'+esc(a.user)+'</td><td>'+esc(a.role==='admin'?'Administrator':'Staff')+'</td><td><span class="badge '+(a.enabled?'green':'')+'">'+(a.enabled?'Active':'Disabled')+'</span></td><td>'+(a.role==='admin'?'ทั้งหมด':a.rights.length+' สิทธิ์')+'</td><td><button class="secondary" onclick="userEditor('+i+')">แก้ไข / สิทธิ์ / รหัสผ่าน</button></td></tr>').join('')+'</tbody></table></div>'}
+function adminPage(){
+  const visible=accounts.filter(account=>!account.archived);
+  const archived=accounts.filter(account=>account.archived);
+  const tiles=[
+    [t17('บัญชีทั้งหมด','Total accounts'),visible.length],
+    [t17('เปิดใช้งาน','Active'),visible.filter(account=>account.enabled).length],
+    [t17('ปิดใช้งาน','Disabled'),visible.filter(account=>!account.enabled).length],
+  ];
+  const rows=visible.map(account=>{
+    const index=accounts.indexOf(account);
+    const controls='<div class="row user-account-actions">'+
+      btn24(t17('แก้ไข / สิทธิ์','Edit / permissions'),'userEditor('+index+')')+
+      (mayArchiveUser(account)?btn24(t17('ลบผู้ใช้','Remove user'),'archiveUser('+index+')','danger'):'')+'</div>';
+    return [esc(account.name),esc(account.user),t17(account.role==='admin'?'ผู้ดูแลระบบ':'พนักงาน',account.role==='admin'?'Administrator':'Staff'),
+      '<span class="badge '+(account.enabled?'green':'')+'">'+t17(account.enabled?'เปิดใช้งาน':'ปิดใช้งาน',account.enabled?'Active':'Disabled')+'</span>',
+      account.role==='admin'?t17('ทั้งหมด','All'):esc(t17((account.rights||[]).length+' สิทธิ์',(account.rights||[]).length+' permissions')),controls];
+  });
+  return heading(t17('จัดการผู้ใช้','User management'),t17('สร้างบัญชี เปิด/ปิด และกำหนดสิทธิ์แยกรายบุคคล','Create accounts and manage individual access'))+
+    '<div class="grid" style="margin-bottom:16px">'+tiles.map(([label,total])=>'<div class="panel"><p>'+esc(label)+
+      '</p><div class="money">'+total+'</div></div>').join('')+'</div>'+
+    '<div class="panel"><div class="row between"><h3>'+t17('บัญชีผู้ใช้','User accounts')+'</h3>'+
+    btn24(t17('+ สร้างผู้ใช้','+ New user'),'userEditor()','primary')+'</div>'+
+    table24([t17('ชื่อ','Name'),t17('ชื่อผู้ใช้','Username'),t17('บทบาท','Role'),t17('สถานะ','Status'),t17('สิทธิ์','Permissions'),''],rows)+'</div>'+
+    (archived.length?'<details class="panel" style="margin-top:16px"><summary>'+t17('ผู้ใช้ที่ลบ','Removed users')+
+      ' ('+archived.length+')</summary>'+table24([t17('ชื่อ','Name'),t17('ชื่อผู้ใช้','Username'),''],
+        archived.map(account=>[esc(account.name),esc(account.user),btn24(t17('กู้คืนบัญชี','Restore account'),'restoreArchivedUser('+accounts.indexOf(account)+')')]))+'</details>':'');
+}
+function mayArchiveUser(account){
+  return allowed('admin')&&account&&!account.archived&&account.id!==activeId&&
+    (account.role!=='admin'||!account.enabled||accounts.some(other=>
+      other.id!==account.id&&other.role==='admin'&&other.enabled&&!other.archived));
+}
+let changingArchivedUser=false;
+async function archiveUser(index){
+  const account=accounts[index];
+  if(changingArchivedUser||!mayArchiveUser(account))return;
+  if(!confirm(t17('ลบผู้ใช้ '+account.name+' และปิดการเข้าสู่ระบบ? กู้คืนได้จากรายการผู้ใช้ที่ลบ',
+    'Remove '+account.name+' and disable sign-in? You can restore the account from Removed users.')))return;
+  changingArchivedUser=true;
+  try{
+    if(window.pos13DisableUser)await window.pos13DisableUser(account.id);
+    account.enabled=false;
+    account.archived=true;
+    saveAccounts();render();
+    toast(t17('ลบผู้ใช้แล้ว','User removed'));
+  }catch(error){
+    toast(t17('ลบผู้ใช้ไม่สำเร็จ: ','Could not remove the user: ')+error.message);
+  }finally{changingArchivedUser=false}
+}
+function restoreArchivedUser(index){
+  const account=accounts[index];
+  if(!allowed('admin')||changingArchivedUser||!account?.archived)return;
+  delete account.archived;
+  account.enabled=false;
+  saveAccounts();render();
+  toast(t17('กู้คืนบัญชีแล้ว สามารถเปิดใช้งานในเมนูแก้ไข','Account restored. Enable it in Edit / permissions.'));
+}
 let editUserIndex=-1;
-function userEditor(i=-1){if(!allowed('admin'))return;editUserIndex=i;let a=accounts[i]||{name:'',user:'',role:'staff',enabled:true,rights:[]};openModal('<h2>'+(i<0?'สร้างผู้ใช้ / New user':'แก้ไขผู้ใช้ / Edit user')+'</h2><form onsubmit="commitUser(event)">'+authInput('uName','ชื่อพนักงาน', 'text',a.name)+authInput('uLogin','Username','text',a.user)+authInput('uPassword',i<0?'Password (อย่างน้อย 8 ตัว)':'รหัสผ่านใหม่ (เว้นว่างเพื่อคงเดิม)','password','',i<0)+'<label>บทบาท<select id="uRole" onchange="updateRoleUI()">'+opts(['staff','admin'],a.role)+'</select></label><label>สถานะบัญชี<select id="uStatus">'+opts(['Active','Disabled'],a.enabled?'Active':'Disabled')+'</select></label><div id="rightsBox"><div class="row between"><b>Permission matrix / สิทธิ์การใช้งาน</b><button type="button" class="secondary" onclick="toggleRights(true)">เปิดทั้งหมด</button><button type="button" class="secondary" onclick="toggleRights(false)">ปิดทั้งหมด</button></div><div class="permission-grid">'+permissions.map(([k,l])=>'<label class="permission"><input type="checkbox" data-right="'+k+'" '+(a.rights.includes(k)?'checked':'')+'>'+esc(l)+'</label>').join('')+'</div></div><button class="primary">บันทึกผู้ใช้</button><button type="button" class="secondary" onclick="closeModal()">ยกเลิก</button></form>');updateRoleUI()}
-function updateRoleUI(){document.getElementById('rightsBox').style.display=document.getElementById('uRole').value==='admin'?'none':'block'}
+function userEditor(i=-1){if(!allowed('admin'))return;if(accounts[i]?.archived)return;editUserIndex=i;let a=accounts[i]||{name:'',user:'',role:'staff',enabled:true,rights:[]};openModal('<h2>'+(i<0?'สร้างผู้ใช้ / New user':'แก้ไขผู้ใช้ / Edit user')+'</h2><form onsubmit="commitUser(event)">'+authInput('uName','ชื่อพนักงาน', 'text',a.name)+authInput('uLogin','Username','text',a.user)+authInput('uPassword',i<0?'Password (อย่างน้อย 8 ตัว)':'รหัสผ่านใหม่ (เว้นว่างเพื่อคงเดิม)','password','',i<0)+'<label>บทบาท<select id="uRole" onchange="updateRoleUI()">'+opts(['staff','admin'],a.role)+'</select></label><label>สถานะบัญชี<select id="uStatus">'+opts(['Active','Disabled'],a.enabled?'Active':'Disabled')+'</select></label><p id="adminRightsNote" class="muted">'+t17(
+  'ผู้ดูแลระบบมีสิทธิ์ครบทุกเมนู เลือกบทบาทพนักงานเพื่อกำหนดสิทธิ์รายเมนู',
+  'Administrators have full access. Select Staff to set individual permissions.')+'</p><div id="rightsBox"><div class="row between"><b>Permission matrix / สิทธิ์การใช้งาน</b><button type="button" class="secondary" onclick="toggleRights(true)">เปิดทั้งหมด</button><button type="button" class="secondary" onclick="toggleRights(false)">ปิดทั้งหมด</button></div><div class="permission-grid">'+permissions.map(([k,l])=>'<label class="permission"><input type="checkbox" data-right="'+k+'" '+(a.rights.includes(k)?'checked':'')+'>'+esc(l)+'</label>').join('')+'</div></div><button class="primary">บันทึกผู้ใช้</button><button type="button" class="secondary" onclick="closeModal()">ยกเลิก</button></form>');updateRoleUI()}
+function updateRoleUI(){
+  const hasFullAccess=document.getElementById('uRole').value==='admin';
+  document.getElementById('rightsBox').style.display=hasFullAccess?'none':'block';
+  document.getElementById('adminRightsNote').hidden=!hasFullAccess;
+}
 function toggleRights(v){modal.querySelectorAll('[data-right]').forEach(x=>x.checked=v)}
 async function commitUser(e){e.preventDefault();if(!allowed('admin')||authBusy)return;let v=id=>document.getElementById(id).value,i=editUserIndex,old=accounts[i],name=v('uName').trim(),user=v('uLogin').trim().toLowerCase(),pw=v('uPassword'),role=v('uRole'),enabled=v('uStatus')==='Active',rights=Array.from(modal.querySelectorAll('[data-right]:checked'),x=>x.dataset.right);if(!name||! /^[a-z0-9_.-]{3,40}$/.test(user)||accounts.some((a,j)=>j!==i&&a.user===user)||((!old||pw)&&pw.length<8))return toast('ตรวจสอบ Username ไม่ซ้ำ และรหัสผ่านอย่างน้อย 8 ตัว');if(old?.id===activeId&&(!enabled||role!=='admin'))return toast('ไม่สามารถปิดหรือลดสิทธิ์บัญชี Admin ที่กำลังใช้งาน');if(!accounts.some((a,j)=>j!==i&&a.enabled&&a.role==='admin')&&!(enabled&&role==='admin'))return toast('ต้องมี Admin ที่เปิดใช้งานอย่างน้อยหนึ่งบัญชี');authBusy=true;try{let a={...old,id:old?.id||newId(),name,user,role,enabled,rights};if(pw){a.salt=newId();a.hash=await hashPassword(pw,a.salt)}if(i<0)accounts.push(a);else accounts[i]=a;saveAccounts();closeModal();render();toast('บันทึกบัญชีแล้ว')}catch{toast('บันทึกบัญชีไม่สำเร็จ')}finally{authBusy=false}}
 const actionRights={checkout:'sell',commitSale:'sell',quote:'quote',quoteEditorStart:'quote',saveFlexibleQuote:'quote',skuForm:'sku',createSKU:'sku',newOrder:'order',saveOrder:'order',receiveOrderForm:'receive',receiveOrder:'receive',cnForm:'cn',closeOrderCN:'cn',settleCredit:'cn',moveStock:'intertrade',newBranchMove:'send',sendMove:'send',receiveMove:'receiveMove',confirmMove:'receiveMove',reserve:'reserve',recordFulfilled:'fulfill',confirmFulfilled:'fulfill',editTracking:'tracking',saveTracking:'tracking',recordIncome:'incomeWrite',exportData:'settings',resetDemo:'settings',exportReport:'export'};

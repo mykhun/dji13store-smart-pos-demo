@@ -261,7 +261,7 @@
     var list=rows.map(function(r){
       var a=accounts.find(function(x){return x.id===r.user_id})||
         {id:r.user_id,rights:r.role==='admin'?[]:staffRights.slice(),branch:r.role==='admin'?'All':staffBranch};
-      a.name=r.display_name||loginName(r.email);a.user=loginName(r.email);a.role=r.role;a.enabled=!!r.active;
+      a.name=r.display_name||loginName(r.email);a.user=loginName(r.email);a.role=r.role;a.enabled=!!r.active&&!a.archived;
       delete a.salt;delete a.hash;return a;
     });
     var others=all?[]:accounts.filter(function(a){
@@ -284,6 +284,7 @@
       var old=accounts[editUserIndex],name=v('uName').trim(),user=v('uLogin').trim().toLowerCase(),pw=v('uPassword'),
         role=v('uRole'),enabled=v('uStatus')==='Active',branch=v('userBranch')||'All',
         rights=Array.from(modal.querySelectorAll('[data-right]:checked'),function(x){return x.dataset.right});
+      if(old&&old.archived)return toast('กู้คืนบัญชีก่อนแก้ไข');
       if(!name)return toast('ใส่ชื่อพนักงาน');
       if(!old&&!/^[a-z0-9_.-]{3,40}$/.test(user))return toast('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - ยาว 3–40 ตัว');
       if((!old||pw)&&pw.length<8)return toast('รหัสผ่านต้องยาวอย่างน้อย 8 ตัว');
@@ -326,6 +327,14 @@
   var s=session(),live=sessionStorage.getItem(READY)==='1'&&s&&s.member;
   if(live){
     window.pos13SignOut=signOut;
+    window.pos13DisableUser=async function(id){
+      var account=accounts.find(function(entry){return entry.id===id});
+      if(!mayArchiveUser(account))throw new Error('ไม่มีสิทธิ์ลบบัญชีนี้');
+      var rows=await rest('PATCH','members?user_id=eq.'+encodeURIComponent(id),{active:false},
+        {Prefer:'return=representation'});
+      if(!rows||!rows.some(function(row){return row.user_id===id&&row.active===false}))
+        throw new Error('เซิร์ฟเวอร์ไม่ได้ยืนยันการปิดบัญชี');
+    };
     sessionStorage.removeItem(READY);
     sessionStorage.setItem(ROLE,s.member.role==='admin'?'demo-admin':'demo-branch-staff');
     base=sessionStorage.getItem(EMPTY_BASE)?snapshot(null,{}):currentSnapshot();
