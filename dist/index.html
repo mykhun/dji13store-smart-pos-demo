@@ -642,6 +642,20 @@ body[data-module="overview"] #app > h1{color:#b42318}
 }
 .filter-grid input[type=date]{appearance:none}
 .filter-grid input[type=date]::-webkit-date-and-time-value{text-align:start}
+.filter-grid.customer-toolbar{grid-template-columns:minmax(12rem,1fr) repeat(2,clamp(11rem,18%,14rem))}
+.customer-toolbar button,.fulfillment-metric strong{height:44px;display:grid;place-items:center}
+.filter-grid.fulfillment-toolbar{grid-template-columns:repeat(3,minmax(0,14rem));justify-content:start}
+.fulfillment-metric{display:grid;gap:5px;min-width:0;color:#4d627e;font-size:inherit;font-weight:650}
+.fulfillment-metric strong{border:1px solid #dce5f0;border-radius:10px;background:#f0f5fb;color:#243651;font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+  .filter-grid.customer-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .customer-toolbar label{grid-column:1/-1}
+}
+@media(max-width:440px){
+  .filter-grid.fulfillment-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fulfillment-toolbar label{grid-column:1/-1}
+  .customer-toolbar button{padding-inline:6px}
+}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● 13 Store POS<br>v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b></div><details class="header-mascot" id="headerMascot" data-character="cat">
   <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"></span></span></summary>
   <div class="header-mascot-options">
@@ -1006,9 +1020,14 @@ function pendingQuotePanel(){
     .map(entry=>({...entry,lines:pendingQuoteLines(entry.quote,available)}))
     .filter(entry=>entry.lines.length&&(fulfillFilter==='All'||entry.status===fulfillFilter));
   const totals=quotes.flatMap(entry=>entry.lines);
-  const filter='<div class="row panel"><label>สถานะชำระ<select aria-label="สถานะชำระ" onchange="fulfillFilter=this.value;render()">'+
-    '<option value="All">ทั้งหมด</option>'+quotePaymentOptions(fulfillFilter)+'</select></label>'+
-    '<b>รอส่ง '+sum(totals.map(row=>row.remaining))+' · ต้องสั่ง '+sum(totals.map(row=>row.need))+'</b></div>';
+  const metrics=[
+    [t17('รอส่ง','Pending delivery'),sum(totals.map(row=>row.remaining))],
+    [t17('ต้องสั่ง','To order'),sum(totals.map(row=>row.need))],
+  ];
+  const filter='<div class="panel filter-grid fulfillment-toolbar"><label>'+t17('สถานะชำระ','Payment status')+
+    '<select onchange="fulfillFilter=this.value;render()"><option value="All">'+t17('ทั้งหมด','All')+
+    '</option>'+quotePaymentOptions(fulfillFilter)+'</select></label>'+
+    metrics.map(([label,value])=>'<div class="fulfillment-metric"><span>'+label+'</span><strong>'+value+'</strong></div>').join('')+'</div>';
   if(!quotes.length)return filter+'<p class="panel">ไม่มีใบเสนอราคาค้างส่ง</p>';
   return filter+quotes.map(({quote,index,status,lines})=>{
     const payment=canAction('fulfill')?
@@ -3105,7 +3124,7 @@ function remember30(name,b,at=''){if(!String(name||'').trim()||!normPhone30(b?.p
 const save30=save;save=function(){for(let d of [...db.sales,...db.quotes,...db.invoices])if(d.buyer)remember30(d.customer,d.buyer,d.timestamp||stamp18(d)||'1970-01-01T00:00:00Z');save30()};
 for(let d of [...db.sales,...db.quotes,...db.invoices])if(d.buyer)remember30(d.customer,d.buyer,d.timestamp||stamp18(d)||'1970-01-01T00:00:00Z');
 let customerQuery30='';
-function customersPage30(){let q=customerQuery30.toLowerCase();return heading('ทะเบียนลูกค้า / Customers','ค้นหาและจัดการข้อมูลลูกค้า')+'<div class="panel row"><label>ค้นหาลูกค้า<input value="'+esc(customerQuery30)+'" oninput="customerQuery30=this.value;document.getElementById(\'customerTable30\').innerHTML=customerRows30();translate16(document.getElementById(\'customerTable30\'))"></label>'+(allowed('customerEdit30')?'<button class="primary" onclick="customerEditor30()">+ เพิ่มลูกค้า</button>'+
+function customersPage30(){return heading('ทะเบียนลูกค้า / Customers','ค้นหาและจัดการข้อมูลลูกค้า')+'<div class="panel filter-grid customer-toolbar" aria-label="'+t17('เครื่องมือทะเบียนลูกค้า','Customer registry controls')+'"><label>ค้นหาลูกค้า<input type="search" value="'+esc(customerQuery30)+'" oninput="customerQuery30=this.value;document.getElementById(\'customerTable30\').innerHTML=customerRows30();translate16(document.getElementById(\'customerTable30\'))"></label>'+(allowed('customerEdit30')?'<button class="primary" onclick="customerEditor30()">+ เพิ่มลูกค้า</button>'+
   btn24(t17('นำเข้าหลายรายการ','Import customers'),'openCustomerImport()'):'')+'</div><div class="panel scroll" style="margin-top:16px"><table><thead><tr><th>ชื่อลูกค้า / ชื่อบริษัท</th><th>เบอร์โทรศัพท์</th><th>เลขประจำตัวผู้เสียภาษี</th><th>อีเมล</th><th>ที่อยู่</th><th></th></tr></thead><tbody id="customerTable30">'+customerRows30()+'</tbody></table></div>'}
 const customerImportColumns=[
   ['name','ชื่อ','Name',['ชื่อลูกค้า','ชื่อบริษัท','ชื่อลูกค้า / ชื่อบริษัท','customer','company','customer name']],
