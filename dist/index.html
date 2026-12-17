@@ -656,6 +656,54 @@ body[data-module="overview"] #app > h1{color:#b42318}
   .fulfillment-toolbar label{grid-column:1/-1}
   .customer-toolbar button{padding-inline:6px}
 }
+/* Shared alignment for horizontal form controls. Document sheets use their own layout. */
+@media screen{
+  :is(#app,#modal:not(:has(.print-doc21))) .row:has(
+    >label> :is(select,input:not([type=checkbox],[type=radio],[type=hidden])),
+    > :is(select,input:not([type=checkbox],[type=radio],[type=hidden]))
+  ){
+    --row-control-height:44px;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:8px 12px;
+  }
+  :is(#app,#modal:not(:has(.print-doc21))) .row:has(
+    >label> :is(select,input:not([type=checkbox],[type=radio],[type=hidden])),
+    > :is(select,input:not([type=checkbox],[type=radio],[type=hidden]))
+  )>label:has(> :is(select,input:not([type=checkbox],[type=radio],[type=hidden]))){
+    display:grid;gap:5px;min-width:0;max-width:100%;margin:0;
+  }
+  :is(#app,#modal:not(:has(.print-doc21))) .row:has(
+    >label> :is(select,input:not([type=checkbox],[type=radio],[type=hidden])),
+    > :is(select,input:not([type=checkbox],[type=radio],[type=hidden]))
+  )> :is(button,select,input:not([type=checkbox],[type=radio],[type=hidden])),
+  :is(#app,#modal:not(:has(.print-doc21))) .row>label> :is(select,input:not([type=checkbox],[type=radio],[type=hidden])),
+  #app :is(.pos-context17,.pos-credit-fields) :is(input,select,button){
+    box-sizing:border-box;block-size:var(--row-control-height,44px);min-block-size:44px;
+    min-inline-size:0;max-inline-size:100%;margin-block:0;padding-block:0;
+    border-radius:10px;line-height:1.25;
+  }
+  :is(#app,#modal:not(:has(.print-doc21))) .row>label> :is(select,input[type=date],input[type=datetime-local]){
+    appearance:none;inline-size:100%;border:1px solid #ccd8e8;background-color:#fff;
+  }
+  :is(#app,#modal:not(:has(.print-doc21))) .row>label>select{
+    padding-inline-end:28px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m3 5 4 4 4-4' fill='none' stroke='%23364e6c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 10px center;
+  }
+  :is(#app,#modal:not(:has(.print-doc21))) .row>label>input[type=date]::-webkit-date-and-time-value{text-align:start}
+  :is(#app,#modal:not(:has(.print-doc21))) .row:has(>button+button):not(:has(>label,>input,>select)){
+    align-items:stretch;gap:8px;flex-wrap:wrap;
+  }
+  :is(#app,#modal:not(:has(.print-doc21))) .row:has(>button+button):not(:has(>label,>input,>select))>button{
+    min-height:44px;margin-block:0;border-radius:10px;
+  }
+  @media(max-width:640px){
+    :is(#app,#modal:not(:has(.print-doc21))) .row>label:has(> :is(select,input:not([type=checkbox],[type=radio],[type=hidden]))){
+      flex:1 1 9rem;
+    }
+  }
+}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● 13 Store POS<br>v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b></div><details class="header-mascot" id="headerMascot" data-character="cat">
   <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"></span></span></summary>
   <div class="header-mascot-options">
