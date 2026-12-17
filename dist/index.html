@@ -729,6 +729,8 @@ body[data-module="overview"] #app > h1{color:#b42318}
 .sale-void-history dt{font-size:.9em;color:#4d627e}
 .sale-void-history dd{margin:3px 0 0;font-weight:650}
 .sale-void-reason{white-space:pre-wrap}
+.filter-grid.warranty-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:540px){.filter-grid.warranty-filters{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● 13 Store POS<br>v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b></div><details class="header-mascot" id="headerMascot" data-character="cat">
   <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"></span></span></summary>
   <div class="header-mascot-options">
@@ -1300,7 +1302,7 @@ function toggleSaleItems(button,index){
   button.title=label;
   button.firstElementChild.textContent=expanded?'−':'+';
 }
-function docs16(){let tabs=[['sale',t17('รายการขาย','Sales documents')],['quote','ใบเสนอราคา'],['invoice','ใบแจ้งหนี้'],['shipment','การจัดส่ง'],['creditNote','ใบลดหนี้']];if(allowed('branchMoves'))tabs.push(['branchMoves',t17('ใบโอนสินค้า','Stock transfers')]);let rows=docTab16==='creditNote'?[]:docTab16==='sale'?db.sales:docTab16==='quote'?db.quotes:docTab16==='invoice'?db.invoices:db.sales.filter(d=>!d.voided&&d.mode==='จัดส่ง');rows=rows.filter(d=>docScope28(d)&&documentMatches(d));let html=heading('Documents / เอกสาร','แยกตามประเภทเอกสาร')+'<div class="row panel">'+tabs.map(([k,l])=>'<button class="'+(k===docTab16?'primary':'secondary')+'" onclick="docTab16=\''+k+'\';render()">'+l+'</button>').join('')+'</div><div class="panel scroll" style="margin-top:16px">'+(docTab16==='quote'?'<button class="primary" onclick="quoteEditorStart()">+ สร้างใบเสนอราคา</button>':docTab16==='invoice'?'<button class="primary" onclick="invoiceForm16()">+ สร้างใบแจ้งหนี้จากใบเสนอราคา</button>':'')+'<table><thead><tr><th>เลขเอกสาร</th><th>บริษัท</th><th>สาขา</th><th>ผู้ขาย / ผู้จัดทำ</th><th>ลูกค้า</th><th>เครดิต (วัน)</th><th>ครบกำหนดชำระ</th><th>ยอดสุทธิ</th><th></th></tr></thead><tbody>'+rows.map(d=>{let src=docTab16==='sale'||docTab16==='shipment'?'sales':docTab16==='quote'?'quotes':'invoices',i=db[src].indexOf(d);return '<tr><td>'+(docTab16==='sale'?saleItemsToggle(i):'')+esc(d.id)+'</td><td>'+esc(d.company||'DJI13STORE')+'</td><td>'+esc(d.branch||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.customer||'-')+'</td><td>'+esc(d.creditDays??'—')+'</td><td>'+esc(d.due||'—')+paymentDueBadge(d,docTab16)+'</td><td>'+fmt(d.amount)+'</td><td>'+(docTab16==='shipment'?esc(d.delivery?.tracking||'รอ Tracking')+' <button class="secondary" onclick="editTracking('+i+')">แก้ไข</button>': (docTab16==='sale'&&!d.voided?saleDocumentMenuButton(d):
+function docs16(){let tabs=[['sale',t17('รายการขาย','Sales documents')],['quote','ใบเสนอราคา'],['invoice','ใบแจ้งหนี้'],['shipment','การจัดส่ง'],['creditNote','ใบลดหนี้'],['warranty',t17('รายการเคลมสินค้า','Warranty claims')]];if(allowed('branchMoves'))tabs.push(['branchMoves',t17('ใบโอนสินค้า','Stock transfers')]);let rows=docTab16==='creditNote'?[]:docTab16==='sale'?db.sales:docTab16==='quote'?db.quotes:docTab16==='invoice'?db.invoices:db.sales.filter(d=>!d.voided&&d.mode==='จัดส่ง');rows=rows.filter(d=>docScope28(d)&&documentMatches(d));let html=heading('Documents / เอกสาร','แยกตามประเภทเอกสาร')+'<div class="row panel">'+tabs.map(([k,l])=>'<button class="'+(k===docTab16?'primary':'secondary')+'" onclick="docTab16=\''+k+'\';render()">'+l+'</button>').join('')+'</div><div class="panel scroll" style="margin-top:16px">'+(docTab16==='quote'?'<button class="primary" onclick="quoteEditorStart()">+ สร้างใบเสนอราคา</button>':docTab16==='invoice'?'<button class="primary" onclick="invoiceForm16()">+ สร้างใบแจ้งหนี้จากใบเสนอราคา</button>':'')+'<table><thead><tr><th>เลขเอกสาร</th><th>บริษัท</th><th>สาขา</th><th>ผู้ขาย / ผู้จัดทำ</th><th>ลูกค้า</th><th>เครดิต (วัน)</th><th>ครบกำหนดชำระ</th><th>ยอดสุทธิ</th><th></th></tr></thead><tbody>'+rows.map(d=>{let src=docTab16==='sale'||docTab16==='shipment'?'sales':docTab16==='quote'?'quotes':'invoices',i=db[src].indexOf(d);return '<tr><td>'+(docTab16==='sale'?saleItemsToggle(i):'')+esc(d.id)+'</td><td>'+esc(d.company||'DJI13STORE')+'</td><td>'+esc(d.branch||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.customer||'-')+'</td><td>'+esc(d.creditDays??'—')+'</td><td>'+esc(d.due||'—')+paymentDueBadge(d,docTab16)+'</td><td>'+fmt(d.amount)+'</td><td>'+(docTab16==='shipment'?esc(d.delivery?.tracking||'รอ Tracking')+' <button class="secondary" onclick="editTracking('+i+')">แก้ไข</button>': (docTab16==='sale'&&!d.voided?saleDocumentMenuButton(d):
     '<button class="secondary" onclick="showDoc(db.'+src+'['+i+'],\''+docTab16+'\')">'+
     (docTab16==='sale'?'ต้นฉบับ':'ดูเอกสาร')+'</button>')+
     (docTab16==='invoice'?btn24('สำเนาใบแจ้งหนี้',"showDoc(db.invoices["+i+"],'invoice',true)"):'')+(docTab16==='sale'?(d.voided?btn24(t17('ดูประวัติยกเลิก','View cancellation'), 'showSaleVoidHistory('+i+')')+
@@ -2656,6 +2658,45 @@ function openWarrantyClaims(index){
           btn24(t17('รับเครื่องทดแทน','Receive replacement'),'warrantyReplacementForm('+index+','+claimIndex+')','primary')+
           btn24(t17('ยกเลิกคำขอ','Cancel request'),'cancelWarrantyRequest('+index+','+claimIndex+')'):'')+'</div>',
       ])):'<p class="muted">'+t17('บิลนี้ยังไม่มีประวัติเคลม','No warranty claims for this bill yet.')+'</p>'));
+}
+let warrantyQuery='',warrantyStatusFilter='all';
+function warrantyRegistry(){
+  return '<div class="panel filter-grid warranty-filters" style="margin-top:16px"><label>'+
+    t17('ค้นหา SN / IMEI','Search SN / IMEI')+'<input type="search" value="'+esc(warrantyQuery)+
+    '" placeholder="'+t17('SN เดิม หรือ SN ทดแทน','Previous or replacement SN')+
+    '" oninput="warrantyQuery=this.value;refreshWarrantyRegistry()"></label><label>'+
+    t17('สถานะเคลม','Claim status')+'<select onchange="warrantyStatusFilter=this.value;refreshWarrantyRegistry()">'+
+    [['all',t17('ทั้งหมด','All')],...['pending','completed','cancelled'].map(status=>[status,warrantyStatus(status)])]
+      .map(([status,label])=>'<option value="'+status+'" '+(status===warrantyStatusFilter?'selected':'')+'>'+esc(label)+'</option>').join('')+
+    '</select></label></div><div id="warrantyRegistryResults">'+warrantyRegistryResults()+'</div>';
+}
+function refreshWarrantyRegistry(){
+  const results=document.getElementById('warrantyRegistryResults');
+  if(results)results.innerHTML=warrantyRegistryResults();
+}
+function warrantyRegistryResults(){
+  if(!allowed('docs'))return '';
+  const normalize=value=>String(value??'').toLowerCase().replace(/[\s-]/g,'');
+  const query=normalize(warrantyQuery);
+  const rows=db.sales.flatMap((sale,index)=>canViewWarrantyClaims(sale)?
+    (sale.warrantyClaims||[]).map((claim,claimIndex)=>({sale,index,claim,claimIndex})):[])
+    .filter(({claim})=>(warrantyStatusFilter==='all'||claim.status===warrantyStatusFilter)&&
+      (!query||[claim.oldSerial,claim.newSerial].some(serial=>normalize(serial).includes(query))))
+    .sort((a,b)=>(Date.parse(b.claim.at)||0)-(Date.parse(a.claim.at)||0));
+  if(!rows.length)return '<p class="panel muted" role="status">'+t17('ไม่พบรายการเคลม','No matching claims')+'</p>';
+  return '<div class="panel" style="margin-top:12px">'+table24([
+    t17('เลขคำขอ / บิลขาย','Request / Sales bill'),t17('สินค้า','Item'),t17('บริษัท / สาขา','Company / branch'),
+    t17('ตัวแทนจำหน่าย','Distributor'),t17('SN เดิม','Previous SN'),t17('SN ทดแทน','Replacement SN'),
+    t17('สถานะ','Status'),'',
+  ],rows.map(({sale,index,claim,claimIndex})=>[
+    '<strong>'+esc(claim.id)+'</strong><br><small>'+esc(sale.id)+'</small>',
+    esc(claim.product||'—'),esc(sale.company+' / '+branchDisplayName(sale.branch||'—')),esc(claim.vendorName||'—'),
+    esc(claim.oldSerial||'—'),esc(claim.newSerial||'—'),
+    '<span class="badge '+(claim.status==='completed'?'green':'')+'">'+esc(warrantyStatus(claim.status))+'</span>',
+    '<div class="row">'+btn24(t17('ดูคำขอ','View request'),'printWarrantyRequest('+index+','+claimIndex+')')+
+    (canManageWarrantyClaims(sale)&&claim.status==='pending'?
+      btn24(t17('รับเครื่องทดแทน','Receive replacement'),'warrantyReplacementForm('+index+','+claimIndex+')'):'')+'</div>',
+  ]))+'</div>';
 }
 function warrantyVendors(sale){
   return db.vendors.filter(vendor=>vendor.active&&vendorCompanies(vendor).includes(sale.company));
@@ -4578,6 +4619,7 @@ docs=function(){
   const base=docsBeforeEvidence(),body=base.indexOf('<div class="panel scroll"');
   if(docTab16==='creditNote')return base.slice(0,body)+filters+creditNoteList(credits);
   if(docTab16==='branchMoves'&&allowed('branchMoves'))return base.slice(0,body)+transferDocumentList();
+  if(docTab16==='warranty')return base.slice(0,body)+warrantyRegistry();
   const reminders=['sale','quote','invoice'].includes(docTab16)?paymentRemindersPanel():'';
   const html=base.slice(0,body)+filters+reminders+base.slice(body);
   return docTab16==='sale'?html+pendingPaymentPanel():html;
@@ -6579,7 +6621,7 @@ function restoreWorkspaceOnRefresh(){
   try{view=JSON.parse(sessionStorage.getItem('dji13-workspace-view')||'null')}catch{return false}
   if(!view||view.account!==currentUser()?.id||!pages.some(([key])=>key===view.page)&&!inventoryPages26.includes(view.page)||
     !(inventoryPages26.includes(view.page)?inventoryAccess26(view.page):allowed(view.page)))return false;
-  docTab16=['sale','quote','invoice','shipment','creditNote','billing30','branchMoves'].includes(view.docTab)?view.docTab:'sale';
+  docTab16=['sale','quote','invoice','shipment','creditNote','billing30','branchMoves','warranty'].includes(view.docTab)?view.docTab:'sale';
   adminTab18=view.adminTab==='system'?'system':'users';
   if(warehouseSections().some(([key])=>key===view.warehouseSection))warehouseSection=view.warehouseSection;
   page=view.page;
