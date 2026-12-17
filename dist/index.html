@@ -544,10 +544,9 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
 }
 @media screen{
   .reservation-form{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(8rem,1fr) minmax(11rem,1.55fr) repeat(2,minmax(7rem,1fr)) minmax(4rem,.45fr) auto;align-items:end;gap:12px;padding:16px}
-  .reservation-form label,.reservation-filters label{min-width:0;margin:0}
-  .reservation-form :is(input,select,button),.reservation-filters select{box-sizing:border-box;width:100%;min-width:0;min-height:44px}
-  .reservation-form button{white-space:nowrap}
+  .reservation-form button{white-space:nowrap;height:44px}
   .reservation-filters,.reservation-list{margin-block:12px;padding:12px 16px}
+  .reservation-filters{align-items:end;gap:12px}
   .reservation-filters label{flex:0 1 14rem}
   .reservation-summary{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0}
   .reservation-summary li{padding:4px 9px;border-radius:8px;background:#eef3f9}
@@ -629,13 +628,13 @@ body[data-module="overview"] #app > h1{color:#b42318}
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));
   align-items:end;gap:12px;padding:clamp(12px,1.4vw,20px);
 }
-.filter-grid label{display:grid;gap:5px;min-width:0;margin:0}
-.filter-grid :is(select,input,button){
+:is(.filter-grid,.reservation-form,.reservation-filters) label{display:grid;gap:5px;min-width:0;margin:0}
+:is(.filter-grid,.reservation-form,.reservation-filters) :is(select,input,button){
   box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin:0;
   font-size:inherit;line-height:1.25;border-radius:10px;
 }
-.filter-grid :is(select,input){height:44px;padding:0 10px;border:1px solid #ccd8e8;background-color:#fff;color:#243651}
-.filter-grid select{
+:is(.filter-grid,.reservation-form,.reservation-filters) :is(select,input){height:44px;padding:0 10px;border:1px solid #ccd8e8;background-color:#fff;color:#243651}
+:is(.filter-grid,.reservation-form,.reservation-filters) select{
   appearance:none;padding-inline-end:30px;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m3 5 4 4 4-4' fill='none' stroke='%23364e6c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 10px center;
