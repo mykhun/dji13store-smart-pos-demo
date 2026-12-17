@@ -1304,6 +1304,7 @@ function docs16(){let tabs=[['sale',t17('รายการขาย','Sales doc
     '<button class="secondary" onclick="showDoc(db.'+src+'['+i+'],\''+docTab16+'\')">'+
     (docTab16==='sale'?'ต้นฉบับ':'ดูเอกสาร')+'</button>')+
     (docTab16==='invoice'?btn24('สำเนาใบแจ้งหนี้',"showDoc(db.invoices["+i+"],'invoice',true)"):'')+(docTab16==='sale'?(d.voided?btn24(t17('ดูประวัติยกเลิก','View cancellation'), 'showSaleVoidHistory('+i+')')+
+    (d.warrantyClaims?.length?btn24(t17('ประวัติเคลม','Warranty history'),'openWarrantyClaims('+i+')'):'')+
     '<span class="badge" style="color:#b42318">'+esc(t17('ยกเลิกแล้ว','Voided')+' · '+translateText16(refundLabel(d.voided.refund)))+'</span>'+(d.voided.refund==='pending'&&allowed('voidBill')&&(currentUser()?.role==='admin'||currentUser()?.branch===d.branch)?'<button class="secondary" onclick="refundForm23('+i+')">'+t17('บันทึกคืนเงิน','Record refund')+'</button>':''):canVoid23(d)?'<button class="danger" onclick="voidForm23('+i+')">'+t17('ยกเลิกบิล','Void bill')+'</button>':''):''))+'</td></tr>'+(docTab16==='sale'?'<tr class="sale-items-detail" id="sale-items-'+i+'" hidden><td colspan="9"></td></tr>':'')}).join('')+'</tbody></table></div>';return html}
 docs=docs16;
 function invoiceForm16(){if(!canAction('quote'))return;openModal('<h2>สร้างใบแจ้งหนี้ / Invoice</h2><label>อ้างอิงใบเสนอราคา<select id="invQuote" onchange="loadInvoiceBuyer19()">'+db.quotes.map((q,i)=>'<option value="'+i+'">'+esc(q.id+' · '+q.customer)+'</option>').join('')+'</select></label><div id="invoiceBuyer19"></div><label>บริษัทผู้ขาย<select id="invCompany">'+opts(companies,A)+'</select></label><label>วันที่ครบกำหนด<input type="date" id="invDue" value="'+todayISO()+'"></label><button class="primary" onclick="saveInvoice16()">บันทึกใบแจ้งหนี้</button>');loadInvoiceBuyer19()}
@@ -2608,7 +2609,143 @@ function openSaleDocumentMenu(index){
   if(!canPrintSale(sale)||sale.voided)return;
   openModal('<div class="document-chooser">'+checkoutDocumentButtons(sale)+
     (canDownloadBillExcel(sale)?'<div class="bill-excel-action">'+
-      btn24(t17('ดาวน์โหลด Excel รายบิล','Download bill Excel'),'downloadBillExcel('+index+')')+'</div>':'')+'</div>');
+      btn24(t17('ดาวน์โหลด Excel รายบิล','Download bill Excel'),'downloadBillExcel('+index+')')+'</div>':'')+
+    (warrantyUnits(sale).length||sale.warrantyClaims?.length?
+      '<div class="bill-excel-action">'+btn24(t17('เคลมสินค้า / SN ทดแทน','Warranty claims / replacement SN'),'openWarrantyClaims('+index+')')+'</div>':'')+
+    '</div>');
+}
+function warrantyUnits(sale){
+  return (sale.lines||[]).flatMap((line,lineIndex)=>
+    line.service||(db.returns||[]).some(record=>record.sale===sale.id&&record.line===lineIndex)?[]:
+    (line.soldSerials||[]).map((serial,serialIndex)=>({line,lineIndex,serial,serialIndex})));
+}
+function canViewWarrantyClaims(sale){
+  return !!sale&&allowed('docs')&&docScope28(sale);
+}
+function canManageWarrantyClaims(sale){
+  return canViewWarrantyClaims(sale)&&!sale.voided&&allowed('receive')&&!operationLocked24(sale.company,sale.branch);
+}
+function pendingWarrantyClaim(sale,lineIndex){
+  return (sale.warrantyClaims||[]).some(claim=>claim.status==='pending'&&(lineIndex===undefined||claim.lineIndex===lineIndex));
+}
+function warrantyStatus(status){
+  if(status==='completed')return t17('เปลี่ยน SN แล้ว','SN replaced');
+  if(status==='cancelled')return t17('ยกเลิกคำขอ','Request cancelled');
+  return t17('รอเครื่องทดแทน','Awaiting replacement');
+}
+function availableWarrantyUnits(sale){
+  return warrantyUnits(sale).filter(unit=>!(sale.warrantyClaims||[]).some(claim=>
+    claim.status==='pending'&&claim.lineIndex===unit.lineIndex&&claim.oldSerial===unit.serial));
+}
+function openWarrantyClaims(index){
+  const sale=db.sales[index];
+  if(!canViewWarrantyClaims(sale))return;
+  const manage=canManageWarrantyClaims(sale);
+  const claims=sale.warrantyClaims||[];
+  openModal('<h2>'+t17('เคลมสินค้า / SN ทดแทน','Warranty claims / replacement SN')+'</h2><p class="muted">'+
+    esc(sale.id+' · '+sale.company+' · '+branchDisplayName(sale.branch||'—'))+'</p>'+
+    (manage&&availableWarrantyUnits(sale).length?
+      btn24(t17('เปิดคำขอเบิกทดแทน','New replacement request'),'warrantyRequestForm('+index+')','primary'):'')+
+    (claims.length?table24([t17('เลขคำขอ','Request'),t17('สินค้า','Item'),t17('ตัวแทนจำหน่าย','Distributor'),
+      t17('SN เดิม','Previous SN'),t17('SN ทดแทน','Replacement SN'),t17('สถานะ','Status'),''],
+      claims.map((claim,claimIndex)=>[
+        esc(claim.id),esc(claim.product),esc(claim.vendorName),esc(claim.oldSerial),esc(claim.newSerial||'—'),
+        esc(warrantyStatus(claim.status)), '<div class="row">'+
+        btn24(t17('ดูคำขอ','View request'),'printWarrantyRequest('+index+','+claimIndex+')')+
+        (manage&&claim.status==='pending'?
+          btn24(t17('รับเครื่องทดแทน','Receive replacement'),'warrantyReplacementForm('+index+','+claimIndex+')','primary')+
+          btn24(t17('ยกเลิกคำขอ','Cancel request'),'cancelWarrantyRequest('+index+','+claimIndex+')'):'')+'</div>',
+      ])):'<p class="muted">'+t17('บิลนี้ยังไม่มีประวัติเคลม','No warranty claims for this bill yet.')+'</p>'));
+}
+function warrantyVendors(sale){
+  return db.vendors.filter(vendor=>vendor.active&&vendorCompanies(vendor).includes(sale.company));
+}
+function warrantyRequestForm(index){
+  const sale=db.sales[index];
+  if(!canManageWarrantyClaims(sale))return;
+  const units=availableWarrantyUnits(sale),vendors=warrantyVendors(sale);
+  if(!vendors.length)return toast(t17('เพิ่มตัวแทนจำหน่ายของบริษัทนี้ในทะเบียนคู่ค้าก่อน','Add an active distributor for this company in the vendor registry first.'));
+  openModal('<h2>'+t17('ขอเบิกสินค้าทดแทน','Request a replacement')+'</h2><form class="record-editor" onsubmit="saveWarrantyRequest(event,'+index+')">'+
+    '<label>'+t17('สินค้า / SN เดิม','Item / previous SN')+'<select name="unit" required><option value="">—</option>'+
+    units.map(unit=>'<option value="'+unit.lineIndex+':'+unit.serialIndex+'">'+esc(unit.line.name+' · '+unit.serial)+'</option>').join('')+'</select></label>'+
+    '<label>'+t17('ตัวแทนจำหน่าย','Distributor')+'<select name="vendor" required><option value="">—</option>'+
+    vendors.map(vendor=>'<option value="'+esc(vendor.code)+'">'+esc(vendor.name)+'</option>').join('')+'</select></label>'+
+    '<label class="record-editor-wide">'+t17('อาการและเหตุผลที่ขอทดแทน','Issue and reason for replacement')+
+    '<textarea name="reason" required maxlength="500" rows="3"></textarea></label>'+recordEditorActions()+'</form>');
+}
+function warrantySaleIsCurrent(sale){
+  try{
+    const stored=JSON.parse(localStorage.getItem('dji13-demo-smartpos-v1')||'{}');
+    const latest=stored.sales?.find(record=>record.id===sale.id);
+    return !!latest&&JSON.stringify(latest)===JSON.stringify(sale)&&
+      JSON.stringify(stored.returns||[])===JSON.stringify(db.returns||[]);
+  }catch{return false}
+}
+function saveWarrantyRequest(event,index){
+  event.preventDefault();
+  const sale=db.sales[index];
+  if(!canManageWarrantyClaims(sale))return;
+  const data=new FormData(event.currentTarget),reason=String(data.get('reason')||'').trim();
+  const unit=availableWarrantyUnits(sale).find(unit=>unit.lineIndex+':'+unit.serialIndex===data.get('unit'));
+  const vendor=warrantyVendors(sale).find(vendor=>vendor.code===data.get('vendor'));
+  if(!unit||!vendor||!reason)return toast(t17('เลือกสินค้า ตัวแทนจำหน่าย และกรอกเหตุผล','Select the item and distributor and enter a reason.'));
+  if(!warrantySaleIsCurrent(sale))return toast(t17('ข้อมูลบิลเปลี่ยนแล้ว กรุณารีเฟรช','The bill changed. Refresh before continuing.'));
+  const id='CLM-'+newId().slice(0,12).toUpperCase();
+  if(safe24('Open warranty claim '+id,()=>{
+    (sale.warrantyClaims??=[]).push({id,lineIndex:unit.lineIndex,product:unit.line.name,sku:unit.line.sku,
+      oldSerial:unit.serial,vendorCode:vendor.code,vendorName:vendor.name,reason,status:'pending',at:now24(),by:myName()});
+  }))openWarrantyClaims(index);
+}
+function warrantyReplacementForm(index,claimIndex){
+  const sale=db.sales[index],claim=sale?.warrantyClaims?.[claimIndex];
+  if(!canManageWarrantyClaims(sale)||claim?.status!=='pending')return;
+  openModal('<h2>'+t17('รับเครื่องทดแทน','Receive replacement')+'</h2><p class="muted">'+
+    esc(claim.id+' · '+claim.vendorName+' · '+claim.oldSerial)+'</p>'+
+    '<form class="record-editor" onsubmit="saveWarrantyReplacement(event,'+index+','+claimIndex+')">'+
+    '<label>'+t17('SN / IMEI ทดแทน','Replacement SN / IMEI')+'<input name="serial" required maxlength="100" autocomplete="off"></label>'+
+    '<label>'+t17('เลขอ้างอิงตัวแทน (ถ้ามี)','Distributor reference (optional)')+
+    '<input name="reference" maxlength="100"></label>'+recordEditorActions()+'</form>');
+}
+function saveWarrantyReplacement(event,index,claimIndex){
+  event.preventDefault();
+  const sale=db.sales[index],claim=sale?.warrantyClaims?.[claimIndex];
+  if(!canManageWarrantyClaims(sale)||claim?.status!=='pending')return;
+  const unit=warrantyUnits(sale).find(unit=>unit.lineIndex===claim.lineIndex&&unit.serial===claim.oldSerial);
+  if(!unit||!warrantySaleIsCurrent(sale))return toast(t17('ข้อมูลบิลเปลี่ยนแล้ว กรุณารีเฟรช','The bill changed. Refresh before continuing.'));
+  const data=new FormData(event.currentTarget);
+  const parsed=serialList(String(data.get('serial')||''));
+  const [serial]=parsed;
+  if(parsed.length!==1||normalized(claim.oldSerial)===serial||usedSerial(serial))
+    return toast(t17('กรอก SN ทดแทนหนึ่งเลขที่ยังไม่ถูกใช้งาน','Enter one unused replacement serial number.'));
+  if(safe24('Replace serial for '+claim.id,()=>{
+    unit.line.soldSerials[unit.serialIndex]=serial;
+    Object.assign(claim,{status:'completed',newSerial:serial,reference:String(data.get('reference')||'').trim(),
+      completedAt:now24(),completedBy:myName()});
+  })){
+    render();openWarrantyClaims(index);
+  }
+}
+function cancelWarrantyRequest(index,claimIndex){
+  const sale=db.sales[index],claim=sale?.warrantyClaims?.[claimIndex];
+  if(!canManageWarrantyClaims(sale)||claim?.status!=='pending'||!warrantySaleIsCurrent(sale))return;
+  if(!confirm(t17('ยกเลิกคำขอเบิกทดแทนนี้?','Cancel this replacement request?')))return;
+  if(safe24('Cancel warranty claim '+claim.id,()=>{
+    Object.assign(claim,{status:'cancelled',cancelledAt:now24(),cancelledBy:myName()});
+  }))openWarrantyClaims(index);
+}
+function printWarrantyRequest(index,claimIndex){
+  const sale=db.sales[index],claim=sale?.warrantyClaims?.[claimIndex];
+  if(!canViewWarrantyClaims(sale)||!claim)return;
+  const details=paperDocumentHeader({...sale,id:claim.id,timestamp:claim.at},t17('ใบขอเบิกสินค้าทดแทน','Replacement request'),[
+    [t17('ตัวแทนจำหน่าย','Distributor'),claim.vendorName],[t17('ผู้ขอ','Requested by'),claim.by],
+    [t17('เหตุผล','Reason'),claim.reason],
+  ],[[t17('เลขบิลขาย','Sales bill'),sale.id],[t17('สถานะ','Status'),warrantyStatus(claim.status)],
+    [t17('เลขอ้างอิงตัวแทน','Distributor reference'),claim.reference||'—'],
+    ...(claim.completedAt?[[t17('วันที่รับทดแทน','Replacement received'),time18({timestamp:claim.completedAt})],
+      [t17('ผู้รับทดแทน','Received by'),claim.completedBy]]:[]),
+  ],{includeBuyer:false});
+  docOpen21(details+paperTable([t17('รายการสินค้า','Item'),t17('SN เดิม','Previous SN'),t17('SN ทดแทน','Replacement SN')],
+    [[esc(claim.product),esc(claim.oldSerial),esc(claim.newSerial||'—')]]),'paper-form');
 }
 function openSaleDownload(index,kind){
   if(previewSaleBundle(index,kind))return downloadCurrentPaper();
@@ -2730,7 +2867,7 @@ function vendorSave23(e){e.preventDefault();if(!vendorWrite23()||vendorBusy23)re
 function canVoid23(d){return !!d&&!d.voided&&allowed('docs')&&allowed('voidBill')&&(currentUser()?.role==='admin'||currentUser()?.branch===d.branch)}
 function voidPlan23(d,serials){let expected=[],updates=new Map();for(let l of d.lines||[]){if(l.service)continue;let p=find(l.id),q=Number(l.qty);if(!p||p.company!==d.company||p.branch!==d.branch||!Number.isInteger(q)||q<1)throw Error('SKU/branch mismatch');let ss=l.soldSerials||[];if(tracked(p)&&(ss.length!==q||new Set(ss).size!==q))throw Error('Missing historical serials');if(!tracked(p)&&ss.length)throw Error('Tracking mismatch');for(let s of ss){if(db.stock.some(x=>x.serials.includes(s))||db.branchMoves.some(m=>!m.received&&transferLines(m).some(l=>l.serials.includes(s))))throw Error('Serial already in stock or in transit');expected.push(s)}let u=updates.get(p.id)||{p,qty:0,cost:0,serials:[]};u.qty+=q;u.cost+=q*(Number.isFinite(l.cost)?l.cost:p.cost);u.serials.push(...ss);updates.set(p.id,u)}if(!d.lines?.length||new Set(expected).size!==expected.length||serials.length!==expected.length||new Set(serials).size!==serials.length||serials.some(s=>!expected.includes(s)))throw Error('SN/IMEI mismatch');return [...updates.values()]}
 function voidForm23(i){let d=db.sales[i];if(!canVoid23(d))return toast(t17('ไม่มีสิทธิ์หรือบิลถูกยกเลิกแล้ว','Access denied or already voided'));let count=sum(d.lines.map(l=>(l.soldSerials||[]).length));openModal('<h2>'+t17('ยกเลิกบิล','Void receipt')+'</h2><div class="notice">'+esc(d.id+' · '+d.company+' · '+d.branch)+'<br>'+fmt(d.amount)+'<br>'+t17('ยกเลิกทั้งบิล คืนสต็อกบริษัทและสาขาเดิม ไม่ใช่การโอนเงินคืนอัตโนมัติ','Void entire receipt; return stock to original company and branch. No automatic refund.')+'</div><form onsubmit="voidCommit23(event,'+i+')"><label>'+t17('เหตุผลการยกเลิก *','Cancellation reason *')+'<textarea id="voidReason23" required rows="3"></textarea></label>'+(count?'<label>'+t17('สแกน SN/IMEI ที่คืนจริงให้ครบ','Scan all physically returned SN/IMEI')+' ('+count+')<textarea id="voidSN23" required autocomplete="off" rows="4"></textarea></label>':'')+'<label>'+t17('สถานะการคืนเงิน','Refund status')+'<select id="voidRefund23" required>'+(isUnpaidCreditSale(d)?'<option value="notPaid">'+t17('ยกเลิกโดยไม่รับชำระ','Void unpaid sale')+'</option>':'<option value="">'+t17('เลือกสถานะ','Select status')+'</option><option value="pending">'+t17('รอดำเนินการคืนเงิน','Refund pending')+'</option><option value="completed">'+t17('คืนเงินแล้ว (บันทึกผล)','Refund completed (record only)')+'</option>')+'</select></label><label>'+t17('เลขอ้างอิงการคืนเงิน (ถ้ามี)','Refund reference (if applicable)')+'<input id="voidRef23"></label><label class="permission"><input id="voidConfirm23" type="checkbox" required>'+t17('ตรวจสอบแล้ว สินค้าทั้งหมดคืนจริงและพร้อมขาย','All items physically returned and sellable')+'</label><button class="danger">'+t17('ยืนยันยกเลิกบิล','Confirm void')+'</button></form>')}
-function voidCommit23(e,i){e.preventDefault();let d=db.sales[i];if(!canVoid23(d))return;let reason=val16('voidReason23').trim(),refund=val16('voidRefund23'),ref=val16('voidRef23').trim();if(!reason||!(isUnpaidCreditSale(d)?['notPaid']:['pending','completed']).includes(refund)||!document.getElementById('voidConfirm23')?.checked)return toast(t17('กรอกเหตุผล เลือกสถานะคืนเงิน และยืนยันการตรวจรับคืน','Enter a reason, select the refund status and confirm the return check'));let updates;try{updates=voidPlan23(d,serialList(document.getElementById('voidSN23')?.value||''))}catch(e){return toast(t17('ตรวจสอบ SKU และ SN/IMEI: ','Check SKU and serials: ')+e.message)}let before=JSON.stringify(db);try{for(let u of updates){u.p.cost=(u.p.cost*u.p.qty+u.cost)/(u.p.qty+u.qty);u.p.qty+=u.qty;u.p.serials.push(...u.serials)}d.voided={reason,refund,ref,by:myName(),at:new Date().toISOString()};save()}catch{db=JSON.parse(before);return toast(t17('บันทึกไม่สำเร็จ','Save failed'))}closeModal();render();toast(t17('ยกเลิกบิลและคืนสต็อกแล้ว','Bill voided and stock restored'))}
+function voidCommit23(e,i){e.preventDefault();let d=db.sales[i];if(!canVoid23(d))return;if(pendingWarrantyClaim(d))return toast(t17('ปิดหรือยกเลิกคำขอเคลมที่ค้างก่อนยกเลิกบิล','Resolve or cancel pending warranty requests before voiding the bill.'));let reason=val16('voidReason23').trim(),refund=val16('voidRefund23'),ref=val16('voidRef23').trim();if(!reason||!(isUnpaidCreditSale(d)?['notPaid']:['pending','completed']).includes(refund)||!document.getElementById('voidConfirm23')?.checked)return toast(t17('กรอกเหตุผล เลือกสถานะคืนเงิน และยืนยันการตรวจรับคืน','Enter a reason, select the refund status and confirm the return check'));let updates;try{updates=voidPlan23(d,serialList(document.getElementById('voidSN23')?.value||''))}catch(e){return toast(t17('ตรวจสอบ SKU และ SN/IMEI: ','Check SKU and serials: ')+e.message)}let before=JSON.stringify(db);try{for(let u of updates){u.p.cost=(u.p.cost*u.p.qty+u.cost)/(u.p.qty+u.qty);u.p.qty+=u.qty;u.p.serials.push(...u.serials)}d.voided={reason,refund,ref,by:myName(),at:new Date().toISOString()};save()}catch{db=JSON.parse(before);return toast(t17('บันทึกไม่สำเร็จ','Save failed'))}closeModal();render();toast(t17('ยกเลิกบิลและคืนสต็อกแล้ว','Bill voided and stock restored'))}
 const showDoc23=showDoc;showDoc=function(d,type,copy=false){showDoc23(d,type,copy);if(['sale','receipt'].includes(type)&&d?.voided){let el=document.createElement('div');el.className='notice';el.style.cssText='border:2px solid #b42318;color:#b42318;font-weight:bold';el.textContent=t17('ยกเลิกแล้ว / VOID','VOID')+' · '+d.voided.reason+' · '+d.voided.by+' · '+time18({timestamp:d.voided.at});modal.querySelector('.print-doc21')?.prepend(el)}};
 
 const directFields23=directFields16;directFields16=function(){directFields23();let p=find(val16('directSku')),el=document.getElementById('directVendor23');if(el)el.innerHTML='<option value="">'+t17('เลือก Vendor','Select vendor')+'</option>'+db.vendors.filter(v=>v.active&&vendorCompanies(v).includes(p?.company)).map(v=>'<option value="'+esc(v.code)+'">'+esc(v.code+' · '+v.name)+'</option>').join('')};
@@ -2781,7 +2918,7 @@ function planCommit24(e,i){e.preventDefault();let p=db.plans[i],a=money17(Number
 })){closeModal();render()}}
 function retailPage24(){let hs=db.holds.filter(h=>!h.closed&&(currentUser()?.role==='admin'||h.user===uid24()));return heading('Retail operations','งานขายเพิ่มเติม · พักบิล เงินมัดจำ คืนสินค้า โปรโมชั่น')+box24('พักบิล / Held orders',table24(['เลขที่','ลูกค้า','สาขา','รายการ',''],hs.map(h=>[esc(h.id),esc(h.customer),esc(h.branch),h.cart.length,btn24('เรียกคืน','resume24('+db.holds.indexOf(h)+')')])) )+box24('เงินมัดจำ / Payment plans',(right24('paymentPlans')?btn24('สร้างแผนชำระ','planForm24()','primary'):'')+table24(['เลขอ้างอิง','ลูกค้า','ยอด','รับแล้ว','ค้าง',''],db.plans.filter(scope24).map(p=>{let r=sum(p.payments.map(x=>x.amount));return [esc(p.quote),esc(p.customer),fmt(p.total),fmt(r),fmt(p.total-r),p.settled?esc(p.settled):(r<p.total&&right24('paymentPlans')?btn24('รับเงิน','planPay24('+db.plans.indexOf(p)+')'):'')+(r>0&&right24('paymentPlans')?btn24('ใช้มัดจำกับบิลปัจจุบัน','attachPlan24('+db.plans.indexOf(p)+')'):'')]})))+box24('โปรโมชั่น / Promotions',(right24('promotionManage')?btn24('สร้างโปรโมชั่น','promoForm24()','primary'):'')+table24(['ชื่อ','SKU','ส่วนลด','ช่วงเวลา','สถานะ',''],db.promos.map((p,i)=>[esc(p.name),esc(p.sku),p.percent+'%',esc(p.start+' – '+p.end),p.active?'Active':'Inactive',right24('promotionManage')?btn24('เปิด/ปิด','togglePromo24('+i+')'):'—'])))+box24('คืน/เปลี่ยนสินค้า / Returns',table24(['บิล','ลูกค้า','ยอด',''],db.sales.filter(d=>!d.voided&&scope24(d)).map(d=>[esc(d.id),esc(d.customer),fmt(d.amount),right24('returnItems')?btn24('คืนสินค้า','returnForm24('+db.sales.indexOf(d)+')'):'—'])))+box24('ประวัติคืนสินค้า',table24(['เลข','บิล','SKU','ยอดคืน','เหตุผล'],db.returns.filter(scope24).map(r=>[esc(r.id),esc(r.sale),esc(r.sku),fmt(r.amount),esc(r.reason)])))}
 function returnForm24(i){let d=db.sales[i];if(!right24('returnItems')||!d||d.voided||!scope24(d)||operationLocked24(d.company,d.branch,d.isoDate||todayISO()))return;let options=d.lines.map((l,j)=>db.returns.some(r=>r.sale===d.id&&r.line===j)?'':'<option value="'+j+'">'+esc(l.sku+' · '+l.name+' · '+fmt(l.netAmount??l.price*l.qty))+'</option>').join('');form24('คืนสินค้า / Return item',select24('รายการ','returnLine24',options)+field24('เหตุผล','returnReason24')+field24('SN/IMEI (พิมพ์หรือสแกน)','returnSN24','text','',false)+field24('เลขอ้างอิงคืนเงิน (หรือ PENDING)','returnRef24')+select24('ประเภท','returnKind24',opts(['Return','Exchange'],'Return'))+'<label class="permission"><input id="returnConfirm24" type="checkbox" required>ยืนยันการคืนสินค้า / คืนค่าบริการ</label>','returnCommit24(event,'+i+')')}
-function returnCommit24(e,i){e.preventDefault();let d=db.sales[i],j=Number(val16('returnLine24')),l=d?.lines[j],reason=val16('returnReason24').trim(),ref=val16('returnRef24').trim();if(!right24('returnItems')||!d||d.voided||!scope24(d)||operationLocked24(d.company,d.branch,d.isoDate||todayISO())||!l||val16('returnLine24')===''||!reason||!ref||!document.getElementById('returnConfirm24').checked||db.returns.some(r=>r.sale===d.id&&r.line===j))return toast('ข้อมูลไม่ถูกต้อง');let updates;try{updates=voidPlan23({...d,lines:[l]},serialList(val16('returnSN24')))}catch(e){return toast(e.message)}let amount=l.netAmount??l.price*l.qty;if(safe24('Return '+d.id,()=>{for(let u of updates){u.p.cost=(u.p.cost*u.p.qty+u.cost)/(u.p.qty+u.qty);u.p.qty+=u.qty;u.p.serials.push(...u.serials);}db.returns.push({id:id24('RET'),sale:d.id,line:j,sku:l.sku,company:d.company,branch:d.branch,amount,qty:l.qty,cost:l.cost*l.qty,serials:l.soldSerials||[],reason,ref,kind:val16('returnKind24'),creditPolicy:'void-only',at:now24(),by:myName()})})){closeModal();render();toast('บันทึกคืนสินค้าแล้ว; หากเปลี่ยนสินค้าให้เปิดบิลใหม่')}}
+function returnCommit24(e,i){e.preventDefault();let d=db.sales[i],j=Number(val16('returnLine24')),l=d?.lines[j],reason=val16('returnReason24').trim(),ref=val16('returnRef24').trim();if(!right24('returnItems')||!d||d.voided||!scope24(d)||operationLocked24(d.company,d.branch,d.isoDate||todayISO())||!l||val16('returnLine24')===''||!reason||!ref||!document.getElementById('returnConfirm24').checked||db.returns.some(r=>r.sale===d.id&&r.line===j))return toast('ข้อมูลไม่ถูกต้อง');if(pendingWarrantyClaim(d,j))return toast(t17('ปิดหรือยกเลิกคำขอเคลมที่ค้างก่อนรับคืนสินค้า','Resolve or cancel the pending warranty request before returning the item.'));let updates;try{updates=voidPlan23({...d,lines:[l]},serialList(val16('returnSN24')))}catch(e){return toast(e.message)}let amount=l.netAmount??l.price*l.qty;if(safe24('Return '+d.id,()=>{for(let u of updates){u.p.cost=(u.p.cost*u.p.qty+u.cost)/(u.p.qty+u.qty);u.p.qty+=u.qty;u.p.serials.push(...u.serials);}db.returns.push({id:id24('RET'),sale:d.id,line:j,sku:l.sku,company:d.company,branch:d.branch,amount,qty:l.qty,cost:l.cost*l.qty,serials:l.soldSerials||[],reason,ref,kind:val16('returnKind24'),creditPolicy:'void-only',at:now24(),by:myName()})})){closeModal();render();toast('บันทึกคืนสินค้าแล้ว; หากเปลี่ยนสินค้าให้เปิดบิลใหม่')}}
 let warehouseQuery='',warehouseBranch='';
 function warehouseStockResults(){
   const query=warehouseQuery.trim().toLowerCase();
@@ -3086,7 +3223,8 @@ function issueForm26(){if(!inventoryAccess26('stockIssue26'))return;pickStock24(
 function issueCommit26(e){e.preventDefault();if(!inventoryAccess26('stockIssue26'))return;let p=find(val16('whSKU24')),q=Number(val16('issueQty26')),ss=serialList(val16('issueSN26')),reason=val16('issueReason26').trim(),receiver=val16('issueReceiver26').trim(),ref=val16('issueRef26').trim();if(!p||!scope24(p)||operationLocked24(p.company,p.branch)||!Number.isInteger(q)||q<1||q>available25(p)||!reason||!receiver||tracked(p)&&(ss.length!==q||new Set(ss).size!==q||ss.some(s=>!p.serials.includes(s)||lockedSerial24(p,s)))||!tracked(p)&&ss.length)return toast('ตรวจสอบจำนวน สต็อก และ SN/IMEI');let id=id24('GI');if(safe24('Stock issue '+id+' · '+reason,()=>{p.qty-=q;p.serials=p.serials.filter(s=>!ss.includes(s));db.stockIssues26.push({id,at:now24(),sku:p.sku,name:p.name,company:p.company,branch:p.branch,qty:q,serials:ss,reason,receiver,ref,by:myName()})})){closeModal();render()}}
 function printIssue26(i){let r=db.stockIssues26[i];if(!r||!inventoryAccess26('stockIssue26')||!scope24(r))return;docOpen21(docHeader21({...r,timestamp:r.at},t17('ใบจ่ายสินค้า','Goods issue'),'')+'<div class="doc-info">'+docPair21('สาขา',r.branch)+docPair21('อ้างอิง',r.ref||'—')+'</div><table class="doc-table"><thead><tr><th>สินค้า</th><th>จำนวน</th><th>SN/IMEI</th></tr></thead><tbody><tr><td>'+esc(r.name)+'</td><td>'+r.qty+'</td><td>'+esc(r.serials.join(', '))+'</td></tr></tbody></table><p>เหตุผล: '+esc(r.reason)+'</p>'+docSignature21(['ผู้จ่าย','ผู้รับ'],[r.by,r.receiver]))}
 /* Prevent issued serials from being added as new inventory by mistake. */
-const usedSerial26=usedSerial;usedSerial=function(s){return usedSerial26(s)||db.stockIssues26.some(r=>r.serials.includes(s))};
+const usedSerial26=usedSerial;usedSerial=function(s){return usedSerial26(s)||db.stockIssues26.some(r=>r.serials.includes(s))||
+  db.sales.some(sale=>(sale.warrantyClaims||[]).some(claim=>claim.status==='completed'&&normalized(claim.oldSerial)===normalized(s)))};
 const originalDocHeader26=docHeader21;docHeader21=function(d,title,sub){
   const html=originalDocHeader26(d,title,sub);
   const letterhead=companyLetterhead(d.company,'doc-logo26');
@@ -3349,7 +3487,7 @@ function documentSerialMatches(document,query){
   const normalize=value=>String(value??'').toLowerCase().replace(/[\s-]/g,'');
   const needle=normalize(query);
   if(!needle)return false;
-  return (document.lines||[]).some(line=>{
+  return (document.warrantyClaims||[]).some(claim=>normalize(claim.oldSerial).includes(needle))||(document.lines||[]).some(line=>{
     const serials=line.soldSerials??line.serials??[];
     return (Array.isArray(serials)?serials:String(serials).split(/[,\n]/))
       .some(serial=>normalize(serial).includes(needle));
