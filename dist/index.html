@@ -26,7 +26,7 @@
 .paper-form .paper-settlement{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:3mm;border-top:1px solid #222;padding-top:2mm;margin-top:4mm;break-inside:avoid}
 .paper-form .paper-settlement .doc-pair strong{white-space:nowrap}
 .paper-form .paper-words{text-align:center;border:1px solid #444;padding:1mm;margin:0 0 2mm}
-.paper-form .paper-notes{font-size:9pt;white-space:pre-line}
+.paper-form .paper-notes{font-size:9pt;white-space:pre-line;margin-top:2mm}
 .paper-form .paper-signatures{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:6mm;gap:4mm}
 .transfer-paper .paper-items :is(th,td):last-child{text-align:left;white-space:normal;width:30%;overflow-wrap:anywhere}
 .transfer-paper .paper-items :is(th,td):nth-child(3){width:18%}
@@ -1501,7 +1501,6 @@ const thToEn16={
   "เอกสารตัวอย่างสำหรับทดสอบระบบ": "Sample document for testing",
   "ตัวอย่างสำหรับสาธิตระบบ": "Demo document",
   "ที่อยู่จัดส่ง": "Delivery address",
-  "พนักงานขาย / ผู้จัดทำ": "Salesperson / Prepared by",
   "เลขติดตาม": "Tracking number",
   "ลำดับ": "No.",
   "หน่วย": "Unit",
@@ -2347,21 +2346,25 @@ function paperSerialDetails(serials=[]){
 function salesPaper(d,type,copy=false,renderOnly=false){
   const delivery=type==='delivery',unpaid=isUnpaidCreditSale(d),invoice=type==='invoice'||type==='sale'&&unpaid,receipt=type==='receipt';
   if(receipt&&unpaid)return toast(t17('รับชำระก่อนออกใบเสร็จ','Record payment before issuing a receipt'));
+  const quote=type==='quote',taxInvoice=type==='sale'&&!unpaid;
   const showReferences=delivery||invoice;
   const version=copy?'สำเนา':'ต้นฉบับ';
   const englishVersion=copy?'Copy of ':'Original ';
-  const title=delivery?t17('ใบเบิก / ใบส่งของ','Goods issue / Delivery note'):invoice?
+  const title=quote?t17('ใบเสนอราคา','Quotation'):delivery?t17('ใบเบิก / ใบส่งของ','Goods issue / Delivery note'):invoice?
     (unpaid?t17('ใบแจ้งหนี้ขายเชื่อ','Credit sale invoice'):t17(version+'ใบแจ้งหนี้',englishVersion+'invoice')):receipt?
     t17(version+'ใบเสร็จรับเงิน (ไม่ใช้เป็นใบกำกับภาษี)',englishVersion+'receipt (not a tax invoice)'):
     t17(version+'ใบกำกับภาษี / '+version+'ใบเสร็จรับเงิน',englishVersion+'tax invoice / receipt');
-  const lines=d.lines||[],isSale=!invoice,source=d.id;
+  const lines=d.lines||[],isSale=!invoice&&!quote,source=d.id;
   const meta=delivery?{...d,id:'DO-'+d.id.replace(/^SO-/,'')}:receipt&&d.creditSettlement?{...d,timestamp:d.creditSettlement.at}:d;
   const orderRef=[d.po||d.poNumber,d.invoiceRef,d.quote].filter(Boolean).join(' · ')||'—';
-  const main=paperDocumentHeader(meta,title,[
+  const buyerDetails=quote?[[t17('อีเมล','Email'),d.buyer?.email||'—']]:[
     ['การจัดส่ง',d.delivery?.carrier||d.mode||'—'],['ที่อยู่จัดส่ง',d.delivery?.address||d.buyer?.address||'—']
-  ],[...(showReferences?[['เลขอ้างอิง / PO',delivery?source:orderRef]]:[]),['สาขา',d.branch||'—'],
-    ['พนักงานขาย / ผู้จัดทำ',d.seller||'—'],...(!invoice&&!delivery?[[t17('ช่องทางชำระ','Payment method'),d.payment||'—']]:[]),
-    ...(showReferences?[['Tracking',d.delivery?.tracking||'—']]:[]),...documentTermsPairs(d),
+  ];
+  const termsRecord=taxInvoice&&Number(d.creditDays)===0?{...d,creditDays:undefined,due:undefined}:d;
+  const main=paperDocumentHeader(meta,title,buyerDetails,[...(showReferences?[['เลขอ้างอิง / PO',delivery?source:orderRef]]:[]),['สาขา',d.branch||'—'],
+    [t17('พนักงานขาย','Salesperson'),d.seller||'—'],
+    ...(quote?[[t17('ยืนราคาถึง','Valid until'),d.validUntil||'—']]:[]),...(isSale&&!delivery?[[t17('ช่องทางชำระ','Payment method'),d.payment||'—']]:[]),
+    ...(showReferences?[['Tracking',d.delivery?.tracking||'—']]:[]),...documentTermsPairs(termsRecord),
     ...(d.zeroIssue?[[t17('เหตุผล / งานที่เบิก','Issue reason'),d.zeroIssue.reason],
       [t17('ผู้รับสินค้า','Recipient'),d.zeroIssue.recipient],...(showReferences?[[t17('เลขอ้างอิงการเบิก','Issue reference'),d.zeroIssue.reference]]:[])]:[]),
     ...(d.creditSettlement&&!delivery?[[t17('รับชำระเมื่อ','Payment received at'),time18({timestamp:d.creditSettlement.at})],
@@ -2370,19 +2373,28 @@ function salesPaper(d,type,copy=false,renderOnly=false){
   const items=paperTable(['ลำดับ','ชื่อสินค้า','จำนวน','หน่วย','ราคา/หน่วย','ส่วนลด','ราคาสุทธิ/หน่วย','จำนวนเงิน'],
     lines.map((l,i)=>{
       const qty=Number(l.qty)||1,price=Number(l.price)||0,net=l.netAmount??price*qty;
-      return [i+1,esc(l.name||'—')+paperSerialDetails(l.soldSerials),qty,esc(l.unit||(l.service?'รายการ':'ชิ้น')),
+      const itemNote=quote&&l.note?'<div class="doc-detail">'+esc(l.note)+'</div>':'';
+      return [i+1,esc(l.name||'—')+paperSerialDetails(l.soldSerials)+itemNote,qty,esc(l.unit||(l.service?'รายการ':'ชิ้น')),
         money(delivery?0:price),delivery?'0%':esc(l.discountPct||0)+'%'+(l.cashDiscount?'<br>−'+money(l.cashDiscount):''),money(delivery?0:net/qty),money(delivery?0:net)];
     }));
   const gross=delivery?0:Number(d.amount)||0,sub=sum(lines.map(l=>(Number(l.price)||0)*(Number(l.qty)||1)));
   const base=d.vatBase??money17(gross/(1+(d.vatRate??7)/100)),vat=d.vat??money17(gross-base);
   const totals=delivery?[]:[['จำนวนเงิน',money(sub)],['ส่วนลด',money(Math.max(0,money17(sub-gross)))],
     ['รวมเป็นเงินก่อน VAT',money(base)],['VAT '+(d.vatRate??7)+'%',money(vat)]];
+  const receiptTerms=taxInvoice||receipt?[
+    t17('• สินค้าซื้อแล้วไม่รับเปลี่ยนคืน (Non-Refundable Product)','• Non-Refundable Product'),
+    t17('• ติดต่อขอแก้ไขใบกำกับภาษีภายใน ____ วัน','• Contact us within ____ days to request a tax invoice correction.'),
+    t17('• การชำระโดยเช็ค ใบเสร็จจะสมบูรณ์ต่อเมื่อธนาคารเรียกเก็บเงินตามเช็คเรียบร้อยแล้ว',
+      '• For cheque payments, this receipt is valid once the cheque has cleared.')
+  ]:[];
   const notes=delivery?t17('ยืนยันการจ่ายสินค้าตามบิล '+source+' · มูลค่าเอกสาร 0 บาท',
     'Confirms dispatch for '+source+' · Document value: THB 0.00'):
-    [d.terms,isSale&&d.evidence?.name?'หลักฐานชำระเงิน: '+d.evidence.name:''].filter(Boolean).join('\n');
+    [...receiptTerms,d.terms??(quote?defaultQuoteTerms28:''),isSale&&d.evidence?.name?'หลักฐานชำระเงิน: '+d.evidence.name:''].filter(Boolean).join('\n');
   const paper=main+items+'<div class="paper-page-footer">'+paperTotal(d,gross,notes,totals)+paperSignatures(
-    delivery?['ผู้รับของ','ผู้ส่งของ','ผู้อนุมัติ']:['ผู้รับเอกสาร',invoice?'ผู้จัดทำ':'ผู้รับเงิน','ผู้มีอำนาจลงนาม'],
-    ['',d.seller])+'</div>';
+    delivery?['ผู้รับของ','ผู้ส่งของ','ผู้อนุมัติ']:quote?
+      [t17('ผู้รับใบเสนอราคา','Quotation recipient'),t17('พนักงานขาย','Salesperson'),t17('ผู้มีอำนาจลงนาม','Authorized signatory')]:
+      ['ผู้รับเอกสาร',invoice?'ผู้จัดทำ':'ผู้รับเงิน','ผู้มีอำนาจลงนาม'],
+    ['',receipt||taxInvoice?'':d.seller])+'</div>';
   const classes='paper-form paper-sale';
   if(renderOnly)return '<article class="print-doc21 '+classes+'">'+paper+'</article>';
   docOpen21(paper,classes);
@@ -2818,7 +2830,7 @@ function checkoutDocumentButtons(sale,currentKind='',afterPayment=false){
       t17('ชุดเอกสารค่าบริการมีต้นฉบับและสำเนา','Service document sets contain the original and copy'))+'</p>':'')+
     (cards?'<div class="document-packages-grid">'+cards+'</div>':'')+'</div>';
 }
-showDoc=function(d,type,copy=false){if(!d)return;if(['sale','invoice','receipt'].includes(type))return salesPaper(d,type,copy);let sale=type==='sale',invoice=type==='invoice',title=sale?t17('ใบเสร็จรับเงิน / ใบกำกับภาษี','Receipt / Tax invoice'):invoice?t17('ใบแจ้งหนี้','Invoice'):t17('ใบเสนอราคา','Quotation'),sub=sale?(copy?t17('สำเนา','COPY'):t17('ต้นฉบับ','ORIGINAL')):'',currency=d.currency||system18.currency||'THB',lines=d.lines||[],gross=Number(d.amount)||0,base=d.vatBase??money17(gross/1.07),vat=d.vat??money17(gross-base),subtotal=sum(lines.map(l=>Number(l.qty||1)*Number(l.price||0))),discount=Math.max(0,money17(subtotal-gross));let html=docHeader21(d,title,sub)+'<div class="doc-info"><div><div class="doc-label">'+t17('ข้อมูลผู้ซื้อ','BILL TO')+'</div><div class="doc-buyer">'+esc(d.customer||'—')+'</div>'+Object.keys(customerLabels).map(k=>docPair21(buyerLabel19(k).replace(' *',''),d.buyer?.[k]||'—')).join('')+'</div><div><div class="doc-label">'+t17('รายละเอียดเอกสาร','DOCUMENT DETAILS')+'</div>'+docPair21(t17('สาขา','Branch'),d.branch||'—')+docPair21(t17('ผู้ขาย / ผู้จัดทำ','Prepared by'),d.seller||'—')+(sale?docPair21(t17('วิธีชำระเงิน','Payment'),d.payment||'—')+docPair21(t17('รูปแบบการขาย','Fulfillment'),d.mode||'—')+docPair21(t17('ขนส่ง','Carrier'),d.delivery?.carrier||'—')+docPair21('Tracking',d.delivery?.tracking||'—'):docPair21(invoice?t17('ครบกำหนด','Due date'):t17('ยืนราคาถึง','Valid until'),(invoice?d.due:d.validUntil)||'—')+(d.quote?docPair21(t17('อ้างอิงใบเสนอราคา','Quotation ref.'),d.quote):''))+docPair21(t17('สกุลเงิน','Currency'),currency)+'</div></div><table class="doc-table"><thead><tr><th>#</th><th>'+t17('รายการสินค้า / บริการ','Item / service')+'</th><th class="doc-num">'+t17('จำนวน','Qty')+'</th><th class="doc-num">'+t17('ราคา/หน่วย','Unit price')+'</th>'+(sale?'<th class="doc-num">'+t17('ส่วนลด','Discount')+'</th>':'')+'<th class="doc-num">'+t17('รวม','Amount')+'</th></tr></thead><tbody>'+lines.map((l,i)=>{let q=Number(l.qty||1),n=l.netAmount??q*Number(l.price||0),ss=l.soldSerials||[];return '<tr><td>'+(i+1)+'</td><td><strong>'+esc(l.name||'—')+'</strong><div class="doc-detail">'+(ss.length?'<br>SN/IMEI: '+esc(ss.join(', ')):'')+(l.note?'<br>'+esc(l.note):'')+'</div></td><td class="doc-num">'+q+'</td><td class="doc-num">'+docMoney21(l.price,d)+'</td>'+(sale?'<td class="doc-num">'+esc(l.discountPct??0)+'%</td>':'')+'<td class="doc-num">'+docMoney21(n,d)+'</td></tr>'}).join('')+'</tbody></table><div class="doc-bottom"><div class="doc-notes"><div class="doc-label">'+t17('หมายเหตุ / เงื่อนไข','NOTES / TERMS')+'</div><div>'+esc(d.terms??(!sale?quoteTerms18:'—')).replace(/\n/g,'<br>')+'</div>'+(currency==='THB'?'<div class="doc-words">'+t17('จำนวนเงินตัวอักษร','Amount in words')+': '+esc(documentAmountWords(gross))+'</div>':'')+(sale&&d.evidence?'<div class="doc-detail">'+t17('หลักฐานชำระเงิน','Payment evidence')+': '+esc(d.evidence.name||'—')+'</div>':'')+'</div><div class="doc-totals">'+docPair21(t17('รวมก่อนส่วนลด','Subtotal'),docMoney21(subtotal,d))+docPair21(t17('ส่วนลด','Discount'),docMoney21(discount,d))+docPair21(t17('ยอดก่อน VAT','Before VAT'),docMoney21(base,d))+docPair21('VAT '+(d.vatRate??7)+'%',docMoney21(vat,d))+'<div class="doc-grand">'+docPair21(t17('ยอดสุทธิ','Grand total'),currency+' '+docMoney21(gross,d))+'</div></div></div>'+docSignature21(sale?[t17('ผู้รับเงิน','Received by'),t17('ผู้ซื้อ','Customer')]:[t17('ผู้จัดทำ / ผู้เสนอราคา','Prepared by'),t17('ผู้มีอำนาจ / ผู้รับเอกสาร','Authorized / Received by')],[d.seller])+'<div class="doc-footer">DJI13STORE SMART POS · '+esc(d.id)+'</div>';docOpen21(html);if(sale)paperEvidence(d.evidence)};
+showDoc=function(d,type,copy=false){if(d)return salesPaper(d,type,copy)};
 printMove=function(index){
   const move=db.branchMoves[index];
   if(!move||!allowed('branchMoves')||![move.from,move.to].some(branch=>scope24({company:move.company,branch})))return;
@@ -3271,7 +3283,6 @@ const originalDocHeader26=docHeader21;docHeader21=function(d,title,sub){
   const letterhead=companyLetterhead(d.company,'doc-logo26');
   return letterhead?html.replace('<div class="doc-brand">DJI13STORE<span>SMART POS</span></div>','<div class="doc-brand">'+letterhead+'</div>'):html;
 };
-const document26=showDoc;showDoc=function(d,type,copy=false){document26(d,type,copy);let el=modal.querySelector('.print-doc21');if(!el||el.classList.contains('paper-form')||!['sale','quote','invoice'].includes(type))return;el.classList.add('reference26');let table=el.querySelector('.doc-table tbody');if(table&&table.rows.length<6){let cols=table.rows[0]?.cells.length||5;for(let j=table.rows.length;j<6;j++){let tr=document.createElement('tr');tr.className='doc-blank26';for(let c=0;c<cols;c++)tr.appendChild(document.createElement('td'));table.appendChild(tr)}}let words=el.querySelector('.doc-words'),bottom=el.querySelector('.doc-bottom');if(words&&bottom)bottom.after(words);let notes=el.querySelector('.doc-notes');if(notes&&bottom){bottom.after(notes);notes.classList.add('doc-notes26')}};
 
 /* V1.20 — document revisions, confirmation and user signatures */
 permissions.push(['invoiceEdit28','แก้ไขใบแจ้งหนี้ / Edit invoice']);
@@ -4633,10 +4644,6 @@ showDoc=function(d,type,copy=false){
     if(actions&&index>=0)actions.insertAdjacentHTML('beforeend',btn24('แนบหลักฐานย้อนหลัง','openPaymentEvidence('+index+')'));
   }
   if(d&&['quote','invoice','sale','receipt'].includes(type)){
-    if(type==='quote'){
-      modal.querySelector('.doc-info')?.insertAdjacentHTML('beforeend','<div>'+
-        documentTermsPairs(d).map(([label,value])=>docPair21(label,value)).join('')+'</div>');
-    }
     appendDocumentFlow(type,d);
     if(['sale','receipt'].includes(type)&&!d.voided&&!isUnpaidCreditSale(d)&&db.sales.includes(d)){
       modal.querySelector('.doc-actions21')?.insertAdjacentHTML('beforeend',saleDocumentMenuButton(d));
