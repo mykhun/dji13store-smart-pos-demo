@@ -724,6 +724,12 @@ body[data-module="overview"] #app > h1{color:#b42318}
     #modal .record-editor-actions{justify-self:stretch;grid-template-columns:repeat(2,minmax(0,1fr))}
   }
 }
+#modal:has(.sale-void-history){width:min(660px,96vw)!important}
+.sale-void-history dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin:16px 0}
+.sale-void-history dl>div,.sale-void-reason{padding:10px 12px;border:1px solid #dce5f0;border-radius:9px;background:#f5f8fc;overflow-wrap:anywhere}
+.sale-void-history dt{font-size:.9em;color:#4d627e}
+.sale-void-history dd{margin:3px 0 0;font-weight:650}
+.sale-void-reason{white-space:pre-wrap}
 </style></head><body><div id="sideMenuShade" aria-hidden="true"></div><aside id="sideMenu" inert role="dialog" aria-modal="true" aria-labelledby="sideMenuTitle"><div class="side-menu-head"><div><h2 id="sideMenuTitle">DJI13STORE</h2><small>SMART POS • BUSINESS OS</small></div><button id="sideMenuClose" type="button" onclick="setSideMenu(false)">×</button></div><nav id="nav"></nav><div class="foot">● 13 Store POS<br>v1.20</div></aside><main><header><div><button class="secondary" id="sideMenuToggle" type="button" aria-controls="sideMenu" aria-haspopup="dialog" aria-expanded="false" onclick="toggleSideMenu()"><span class="side-menu-icon" aria-hidden="true"></span></button><b>Retail Operations</b></div><details class="header-mascot" id="headerMascot" data-character="cat">
   <summary aria-label="เลือกตัวละคร / Choose a character"><span class="header-mascot-travel" aria-hidden="true"><span class="header-cat"></span></span></summary>
   <div class="header-mascot-options">
@@ -1298,7 +1304,8 @@ function toggleSaleItems(button,index){
 function docs16(){let tabs=[['sale',t17('รายการขาย','Sales documents')],['quote','ใบเสนอราคา'],['invoice','ใบแจ้งหนี้'],['shipment','การจัดส่ง'],['creditNote','ใบลดหนี้']];if(allowed('branchMoves'))tabs.push(['branchMoves',t17('ใบโอนสินค้า','Stock transfers')]);let rows=docTab16==='creditNote'?[]:docTab16==='sale'?db.sales:docTab16==='quote'?db.quotes:docTab16==='invoice'?db.invoices:db.sales.filter(d=>!d.voided&&d.mode==='จัดส่ง');rows=rows.filter(d=>docScope28(d)&&documentMatches(d));let html=heading('Documents / เอกสาร','แยกตามประเภทเอกสาร')+'<div class="row panel">'+tabs.map(([k,l])=>'<button class="'+(k===docTab16?'primary':'secondary')+'" onclick="docTab16=\''+k+'\';render()">'+l+'</button>').join('')+'</div><div class="panel scroll" style="margin-top:16px">'+(docTab16==='quote'?'<button class="primary" onclick="quoteEditorStart()">+ สร้างใบเสนอราคา</button>':docTab16==='invoice'?'<button class="primary" onclick="invoiceForm16()">+ สร้างใบแจ้งหนี้จากใบเสนอราคา</button>':'')+'<table><thead><tr><th>เลขเอกสาร</th><th>บริษัท</th><th>สาขา</th><th>ผู้ขาย / ผู้จัดทำ</th><th>ลูกค้า</th><th>เครดิต (วัน)</th><th>ครบกำหนดชำระ</th><th>ยอดสุทธิ</th><th></th></tr></thead><tbody>'+rows.map(d=>{let src=docTab16==='sale'||docTab16==='shipment'?'sales':docTab16==='quote'?'quotes':'invoices',i=db[src].indexOf(d);return '<tr><td>'+(docTab16==='sale'?saleItemsToggle(i):'')+esc(d.id)+'</td><td>'+esc(d.company||'DJI13STORE')+'</td><td>'+esc(d.branch||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.customer||'-')+'</td><td>'+esc(d.creditDays??'—')+'</td><td>'+esc(d.due||'—')+paymentDueBadge(d,docTab16)+'</td><td>'+fmt(d.amount)+'</td><td>'+(docTab16==='shipment'?esc(d.delivery?.tracking||'รอ Tracking')+' <button class="secondary" onclick="editTracking('+i+')">แก้ไข</button>': (docTab16==='sale'&&!d.voided?saleDocumentMenuButton(d):
     '<button class="secondary" onclick="showDoc(db.'+src+'['+i+'],\''+docTab16+'\')">'+
     (docTab16==='sale'?'ต้นฉบับ':'ดูเอกสาร')+'</button>')+
-    (docTab16==='invoice'?btn24('สำเนาใบแจ้งหนี้',"showDoc(db.invoices["+i+"],'invoice',true)"):'')+(docTab16==='sale'?(d.voided?'<span class="badge" style="color:#b42318">VOID · '+esc(refundLabel(d.voided.refund))+'</span>'+(d.voided.refund==='pending'&&allowed('voidBill')&&(currentUser()?.role==='admin'||currentUser()?.branch===d.branch)?'<button class="secondary" onclick="refundForm23('+i+')">'+t17('บันทึกคืนเงิน','Record refund')+'</button>':''):canVoid23(d)?'<button class="danger" onclick="voidForm23('+i+')">'+t17('ยกเลิกบิล','Void bill')+'</button>':''):''))+'</td></tr>'+(docTab16==='sale'?'<tr class="sale-items-detail" id="sale-items-'+i+'" hidden><td colspan="9"></td></tr>':'')}).join('')+'</tbody></table></div>';return html}
+    (docTab16==='invoice'?btn24('สำเนาใบแจ้งหนี้',"showDoc(db.invoices["+i+"],'invoice',true)"):'')+(docTab16==='sale'?(d.voided?btn24(t17('ดูประวัติยกเลิก','View cancellation'), 'showSaleVoidHistory('+i+')')+
+    '<span class="badge" style="color:#b42318">'+esc(t17('ยกเลิกแล้ว','Voided')+' · '+translateText16(refundLabel(d.voided.refund)))+'</span>'+(d.voided.refund==='pending'&&allowed('voidBill')&&(currentUser()?.role==='admin'||currentUser()?.branch===d.branch)?'<button class="secondary" onclick="refundForm23('+i+')">'+t17('บันทึกคืนเงิน','Record refund')+'</button>':''):canVoid23(d)?'<button class="danger" onclick="voidForm23('+i+')">'+t17('ยกเลิกบิล','Void bill')+'</button>':''):''))+'</td></tr>'+(docTab16==='sale'?'<tr class="sale-items-detail" id="sale-items-'+i+'" hidden><td colspan="9"></td></tr>':'')}).join('')+'</tbody></table></div>';return html}
 docs=docs16;
 function invoiceForm16(){if(!canAction('quote'))return;openModal('<h2>สร้างใบแจ้งหนี้ / Invoice</h2><label>อ้างอิงใบเสนอราคา<select id="invQuote" onchange="loadInvoiceBuyer19()">'+db.quotes.map((q,i)=>'<option value="'+i+'">'+esc(q.id+' · '+q.customer)+'</option>').join('')+'</select></label><div id="invoiceBuyer19"></div><label>บริษัทผู้ขาย<select id="invCompany">'+opts(companies,A)+'</select></label><label>วันที่ครบกำหนด<input type="date" id="invDue" value="'+todayISO()+'"></label><button class="primary" onclick="saveInvoice16()">บันทึกใบแจ้งหนี้</button>');loadInvoiceBuyer19()}
 function saveInvoice16(){if(!canAction('quote'))return;let q=db.quotes[Number(val16('invQuote'))],due=val16('invDue');if(!q||!due)return toast('เลือกใบเสนอราคาและวันที่');if(!validBuyer19(invoiceName19,invoiceBuyerData19))return;let d={...q,customer:invoiceName19,buyer:{...invoiceBuyerData19},id:'INV-'+Date.now(),quote:q.id,company:val16('invCompany'),due,date:date()};db.invoices.push(d);save();closeModal();render();showDoc(d,'invoice')}
@@ -4203,6 +4210,24 @@ function openDocumentSource(kind){
 function changeSourceFilter(key,value){
   sourceFilters[key]=value;
   document.getElementById('documentSourceRows').innerHTML=documentSourceTable();
+}
+function showSaleVoidHistory(index){
+  const sale=db.sales[index],entry=sale?.voided;
+  if(!entry||!allowed('docs')||!docScope28(sale))return;
+  const when=value=>value&&Number.isFinite(Date.parse(value))?time18({timestamp:value}):'—';
+  const rows=[
+    [t17('ผู้ยกเลิก','Cancelled by'),entry.by],
+    [t17('วันเวลาที่ยกเลิก','Cancelled at'),when(entry.at)],
+    [t17('สถานะคืนเงิน','Refund status'),translateText16(refundLabel(entry.refund))],
+    [t17('เลขอ้างอิงการคืนเงิน','Refund reference'),entry.ref||entry.creditRef],
+    ...(entry.refundBy?[[t17('ผู้บันทึกการคืนเงิน','Refund recorded by'),entry.refundBy]]:[]),
+    ...(entry.refundAt?[[t17('วันเวลาคืนเงิน','Refund recorded at'),when(entry.refundAt)]]:[]),
+  ];
+  openModal('<div class="sale-void-history"><h2>'+t17('ประวัติการยกเลิกบิล','Bill cancellation history')+
+    '</h2><p class="muted">'+esc(sale.id+' · '+sale.company+' · '+branchDisplayName(sale.branch||'—'))+
+    '</p><dl>'+rows.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value||'—')+'</dd></div>').join('')+
+    '</dl><h3>'+t17('เหตุผลการยกเลิก','Cancellation reason')+'</h3><p class="sale-void-reason">'+esc(entry.reason||'—')+
+    '</p><button type="button" class="secondary" onclick="closeModal()">'+t17('ปิด','Close')+'</button></div>');
 }
 function refundLabel(status){
   return ({pending:'รอคืนเงิน',completed:'คืนเงินแล้ว',credit:'คืนเป็นเครดิตแล้ว',notPaid:'ยกเลิกโดยไม่รับชำระ'})[status]||'—';
