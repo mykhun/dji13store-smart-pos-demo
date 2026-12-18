@@ -3477,6 +3477,25 @@ function skuExcelNumber(text,positive=false){
     throw Error(t17('ราคาและต้นทุนต้องเป็นตัวเลขที่ถูกต้อง','Enter valid numeric prices and costs'));
   return value;
 }
+function checkSkuExcelTracking(group,tracking){
+  if(!group||!tracking||group.items.every(product=>(product.tracking||'None')===tracking))return;
+  const ids=new Set(group.items.map(product=>product.id));
+  if((db.branchMoves||[]).some(move=>!move.received&&!move.cancelled&&
+    transferLines(move).some(line=>ids.has(line.source)||ids.has(line.dest))))
+    throw Error(t17('มีใบโอนค้างอยู่ กรุณาปิดรายการโอนก่อนเปลี่ยน Tracking','Complete the pending transfer before changing tracking'));
+  const seen=new Set();
+  for(const product of group.items){
+    const serials=product.serials||[];
+    const compatible=tracking==='None'?serials.length===0:
+      serials.length===Number(product.qty)&&serials.every(serial=>
+        typeof serial==='string'&&serial.trim()&&(tracking!=='IMEI'||/^\d{15}$/.test(serial)));
+    if(!compatible||serials.some(serial=>seen.has(serial))||new Set(serials).size!==serials.length)
+      throw Error(t17('สต็อกปัจจุบันไม่ตรงกับ Tracking ที่เลือก ตรวจจำนวนและ SN/IMEI ที่',
+        'Current stock is incompatible with the selected tracking. Check quantities and serial numbers at')+
+        ' '+product.company+' / '+product.branch);
+    serials.forEach(serial=>seen.add(serial));
+  }
+}
 function skuExcelPlan(rows){
   const [header,...data]=rows;
   if(!header||skuExcelHeaders.some((value,index)=>String(header[index]??'').trim()!==value))
@@ -3494,7 +3513,8 @@ function skuExcelPlan(rows){
   for(const [index,row] of data.entries()){
     const cells=skuExcelHeaders.map((_,i)=>typeof row[i]==='number'?row[i]:String(row[i]??'').trim());
     if(!cells.some(value=>value!==''))continue;
-    const [rawSku,name,rawBarcode,cat,priceText,tracking,...costs]=cells;
+    const [rawSku,name,rawBarcode,cat,priceText,trackingCell,...costs]=cells;
+    const tracking=({NONE:'None',NON:'None',SN:'SN',IMEI:'IMEI'})[String(trackingCell).toUpperCase()]||trackingCell;
     const sku=normalized(rawSku),group=catalog.get(sku);
     const conflict=(code)=>[...(blocked.get(code)||[])].some(owner=>owner!==sku);
     const barcode=normalized(rawBarcode||group?.barcode||rawSku);
@@ -3505,8 +3525,7 @@ function skuExcelPlan(rows){
     try{
       if(!group&&(!name||priceText===''))throw Error(t17('SKU ใหม่ต้องมีชื่อและราคาขาย','New SKUs need a name and selling price'));
       if(tracking&&!['None','SN','IMEI'].includes(tracking))throw Error('Tracking: None / SN / IMEI');
-      if(group&&tracking&&tracking!==(group.tracking||'None'))
-        throw Error(t17('SKU เดิมเปลี่ยนวิธีติดตามในไฟล์นี้ไม่ได้','Tracking for an existing SKU cannot be changed here'));
+      checkSkuExcelTracking(group,tracking);
       const companyCosts=Object.fromEntries(companies.map((company,i)=>[
         company,costs[i]===''?undefined:skuExcelNumber(costs[i])
       ]));
@@ -3515,12 +3534,13 @@ function skuExcelPlan(rows){
       if(rawBarcode)fields.barcode=barcode;
       if(cat)fields.cat=cat;
       if(priceText!=='')fields.price=skuExcelNumber(priceText,true);
+      if(tracking)fields.tracking=tracking;
       const creates=!group?newStockSkuRows({sku,name,barcode,cat:cat||'Other',price:fields.price,
         tracking:tracking||'None',costs:companyCosts}):[];
       const updates=(group?.items||[]).flatMap(product=>{
         const next={...fields};
         if(companyCosts[product.company]!==undefined)next.cost=companyCosts[product.company];
-        return Object.entries(next).filter(([key,value])=>(key==='barcode'?product.barcode||product.sku:product[key])!==value)
+        return Object.entries(next).filter(([key,value])=>(key==='barcode'?product.barcode||product.sku:key==='tracking'?product.tracking||'None':product[key])!==value)
           .map(([key,after])=>({id:product.id,company:product.company,branch:product.branch,key,before:product[key]??null,after}));
       });
       if(creates.length||updates.length)changes.push({sku,creates,updates});
