@@ -3409,7 +3409,7 @@ function exportSkuExcel(blank=false){
 }
 function skuExcelNumber(text,positive=false){
   const value=Number(text);
-  if(!/^\d+(?:\.\d+)?$/.test(text)||!Number.isFinite(value)||value<0||(positive&&value===0))
+  if((typeof text!=='number'&&!/^\d+(?:\.\d+)?$/.test(text))||!Number.isFinite(value)||value<0||(positive&&value===0))
     throw Error(t17('ราคาและต้นทุนต้องเป็นตัวเลขที่ถูกต้อง','Enter valid numeric prices and costs'));
   return value;
 }
@@ -3428,8 +3428,8 @@ function skuExcelPlan(rows){
   }
   const seen=new Set(),barcodes=new Set(),changes=[];
   for(const [index,row] of data.entries()){
-    const cells=skuExcelHeaders.map((_,i)=>String(row[i]??'').trim());
-    if(!cells.some(Boolean))continue;
+    const cells=skuExcelHeaders.map((_,i)=>typeof row[i]==='number'?row[i]:String(row[i]??'').trim());
+    if(!cells.some(value=>value!==''))continue;
     const [rawSku,name,rawBarcode,cat,priceText,tracking,...costs]=cells;
     const sku=normalized(rawSku),group=catalog.get(sku);
     const conflict=(code)=>[...(blocked.get(code)||[])].some(owner=>owner!==sku);
@@ -3439,7 +3439,7 @@ function skuExcelPlan(rows){
       throw Error('Excel '+(index+2)+' · '+t17('ตรวจสอบ SKU หรือ Barcode ซ้ำ','Missing or duplicate SKU or barcode'));
     seen.add(sku);barcodes.add(barcode);
     try{
-      if(!group&&(!name||!priceText))throw Error(t17('SKU ใหม่ต้องมีชื่อและราคาขาย','New SKUs need a name and selling price'));
+      if(!group&&(!name||priceText===''))throw Error(t17('SKU ใหม่ต้องมีชื่อและราคาขาย','New SKUs need a name and selling price'));
       if(tracking&&!['None','SN','IMEI'].includes(tracking))throw Error('Tracking: None / SN / IMEI');
       if(group&&tracking&&tracking!==(group.tracking||'None'))
         throw Error(t17('SKU เดิมเปลี่ยนวิธีติดตามในไฟล์นี้ไม่ได้','Tracking for an existing SKU cannot be changed here'));
@@ -3450,7 +3450,7 @@ function skuExcelPlan(rows){
       if(name)fields.name=name;
       if(rawBarcode)fields.barcode=barcode;
       if(cat)fields.cat=cat;
-      if(priceText)fields.price=skuExcelNumber(priceText,true);
+      if(priceText!=='')fields.price=skuExcelNumber(priceText,true);
       const creates=!group?companies.flatMap((company,i)=>branches.map((branch,j)=>({
         id:sku+'-'+i+'-B'+j,sku,name,barcode,cat:cat||'Other',price:fields.price,cost:companyCosts[company]??0,
         company,branch,qty:0,tracking:tracking||'None',serials:[]
@@ -3476,9 +3476,16 @@ async function previewSkuExcel(input){
     const bytes=await file.arrayBuffer();
     if(!input.isConnected||input.files[0]!==file)return;
     const book=XLSX.read(bytes,{type:'array'});
-    const rows=XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{header:1,defval:'',raw:false});
-    const changes=skuExcelPlan(rows);
-    skuExcelDraft={rows,changes};
+    const sheet=book.Sheets[book.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:true,blankrows:true});
+    // Use the displayed identifiers, but keep numeric cells as raw values so
+    // Accounting formats, separators and rounding never change costs.
+    const displayed=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:false,blankrows:true});
+    const numericColumns=new Set([4,...companies.map((_,i)=>6+i)]);
+    const importRows=rows.map((row,index)=>row.map((value,column)=>
+      index>0&&numericColumns.has(column)?value:displayed[index][column]));
+    const changes=skuExcelPlan(importRows);
+    skuExcelDraft={rows:importRows,changes};
     review.innerHTML=changes.length?table24(['SKU',t17('สร้างใหม่','Create'),t17('รายการเปลี่ยนแปลง','Changes')],changes.map(change=>[
       esc(change.sku),change.creates.length?esc(change.creates.map(item=>item.company+' / '+item.branch+' · Cost '+item.cost).join(', ')):'—',
       esc(change.updates.map(item=>item.company+' / '+item.branch+' · '+item.key+': '+(item.before??'—')+' → '+item.after).join(', ')||'—')
