@@ -3379,8 +3379,146 @@ function saveServicePrice(event,index){
   if(!Number.isFinite(price)||price<0)return;
   if(safe24('Service price '+service.sku,()=>service.price=price)){closeModal();render()}
 }
+const skuExcelHeaders=['SKU','Name','Barcode','Category','Selling Price','Tracking',...companies.map(company=>'Cost '+company)];
+let skuExcelDraft=null;
+
+function skuExcelAllowed(){return currentUser()?.role==='admin'&&canBulk20()}
+function skuExcelOpen(){
+  if(!skuExcelAllowed())return;
+  skuExcelDraft=null;
+  openModal('<h2>'+t17('นำเข้าและอัปเดต SKU ด้วย Excel','Import and update SKUs with Excel')+'</h2>'+
+    '<p>'+t17('ใช้ SKU เดิมเพื่ออัปเดต หรือ SKU ใหม่เพื่อสร้างสินค้า ต้นทุนต่อหน่วยไม่รวม VAT แยกตามบริษัท ช่องว่างใช้ค่าเดิม',
+      'Use an existing SKU to update or a new SKU to create. Unit costs exclude VAT and are entered by company. Blank fields retain existing values.')+'</p>'+
+    '<div class="row">'+btn24(t17('ดาวน์โหลดรายการ SKU','Download SKU workbook'),'exportSkuExcel()')+
+    btn24(t17('ดาวน์โหลดไฟล์เปล่า','Download blank workbook'),'exportSkuExcel(true)')+'</div>'+
+    '<label>'+t17('เลือกไฟล์ Excel','Choose Excel file')+
+    '<input type="file" accept=".xlsx" onchange="previewSkuExcel(this)"></label><div id="skuExcelReview" aria-live="polite"></div>');
+}
+function exportSkuExcel(blank=false){
+  if(!skuExcelAllowed()||!window.XLSX)return;
+  const rows=blank?[]:catalog25().map(group=>[
+    group.sku,group.name,group.barcode,group.cat,group.price,group.tracking||'None',
+    ...companies.map(company=>{
+      const costs=[...new Set(group.items.filter(item=>item.company===company).map(item=>item.cost))];
+      return costs.length===1&&Number.isFinite(costs[0])?costs[0]:'';
+    })
+  ]);
+  const book=XLSX.utils.book_new();
+  appendExcelSheet(book,'SKU',skuExcelHeaders,rows,[20,38,22,20,18,14,...companies.map(()=>22)]);
+  XLSX.writeFile(book,'sku-'+(blank?'template':todayISO())+'.xlsx',{compression:true});
+}
+function skuExcelNumber(text,positive=false){
+  const value=Number(text);
+  if(!/^\d+(?:\.\d+)?$/.test(text)||!Number.isFinite(value)||value<0||(positive&&value===0))
+    throw Error(t17('ราคาและต้นทุนต้องเป็นตัวเลขที่ถูกต้อง','Enter valid numeric prices and costs'));
+  return value;
+}
+function skuExcelPlan(rows){
+  const [header,...data]=rows;
+  if(!header||skuExcelHeaders.some((value,index)=>String(header[index]??'').trim()!==value))
+    throw Error(t17('ใช้หัวคอลัมน์ตามไฟล์จากระบบ','Use the column headers from the downloaded workbook'));
+  const catalog=new Map(catalog25().map(group=>[normalized(group.sku),group]));
+  const blocked=new Map();
+  for(const product of [...db.stock,...db.services]){
+    for(const value of [product.sku,product.barcode||product.sku]){
+      const code=normalized(value),sku=normalized(product.sku);
+      if(!blocked.has(code))blocked.set(code,new Set());
+      blocked.get(code).add(sku);
+    }
+  }
+  const seen=new Set(),barcodes=new Set(),changes=[];
+  for(const [index,row] of data.entries()){
+    const cells=skuExcelHeaders.map((_,i)=>String(row[i]??'').trim());
+    if(!cells.some(Boolean))continue;
+    const [rawSku,name,rawBarcode,cat,priceText,tracking,...costs]=cells;
+    const sku=normalized(rawSku),group=catalog.get(sku);
+    const conflict=(code)=>[...(blocked.get(code)||[])].some(owner=>owner!==sku);
+    const barcode=normalized(rawBarcode||group?.barcode||rawSku);
+    if(!sku||seen.has(sku)||conflict(sku)||conflict(barcode)||barcodes.has(barcode)||seen.has(barcode)||
+        barcodes.has(sku)||db.services.some(service=>normalized(service.sku)===sku))
+      throw Error('Excel '+(index+2)+' · '+t17('ตรวจสอบ SKU หรือ Barcode ซ้ำ','Missing or duplicate SKU or barcode'));
+    seen.add(sku);barcodes.add(barcode);
+    try{
+      if(!group&&(!name||!priceText))throw Error(t17('SKU ใหม่ต้องมีชื่อและราคาขาย','New SKUs need a name and selling price'));
+      if(tracking&&!['None','SN','IMEI'].includes(tracking))throw Error('Tracking: None / SN / IMEI');
+      if(group&&tracking&&tracking!==(group.tracking||'None'))
+        throw Error(t17('SKU เดิมเปลี่ยนวิธีติดตามในไฟล์นี้ไม่ได้','Tracking for an existing SKU cannot be changed here'));
+      const companyCosts=Object.fromEntries(companies.map((company,i)=>[
+        company,costs[i]===''?undefined:skuExcelNumber(costs[i])
+      ]));
+      const fields={};
+      if(name)fields.name=name;
+      if(rawBarcode)fields.barcode=barcode;
+      if(cat)fields.cat=cat;
+      if(priceText)fields.price=skuExcelNumber(priceText,true);
+      const creates=!group?companies.flatMap((company,i)=>branches.map((branch,j)=>({
+        id:sku+'-'+i+'-B'+j,sku,name,barcode,cat:cat||'Other',price:fields.price,cost:companyCosts[company]??0,
+        company,branch,qty:0,tracking:tracking||'None',serials:[]
+      }))):[];
+      const updates=(group?.items||[]).flatMap(product=>{
+        const next={...fields};
+        if(companyCosts[product.company]!==undefined)next.cost=companyCosts[product.company];
+        return Object.entries(next).filter(([key,value])=>(key==='barcode'?product.barcode||product.sku:product[key])!==value)
+          .map(([key,after])=>({id:product.id,company:product.company,branch:product.branch,key,before:product[key]??null,after}));
+      });
+      if(creates.length||updates.length)changes.push({sku,creates,updates});
+    }catch(error){throw Error('Excel '+(index+2)+' · '+sku+' · '+error.message)}
+  }
+  return changes;
+}
+async function previewSkuExcel(input){
+  if(!skuExcelAllowed()||!window.XLSX)return;
+  skuExcelDraft=null;
+  const file=input.files[0],review=document.getElementById('skuExcelReview');
+  if(!file)return;
+  review.textContent=t17('กำลังตรวจไฟล์…','Checking workbook…');
+  try{
+    const bytes=await file.arrayBuffer();
+    if(!input.isConnected||input.files[0]!==file)return;
+    const book=XLSX.read(bytes,{type:'array'});
+    const rows=XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{header:1,defval:'',raw:false});
+    const changes=skuExcelPlan(rows);
+    skuExcelDraft={rows,changes};
+    review.innerHTML=changes.length?table24(['SKU',t17('สร้างใหม่','Create'),t17('รายการเปลี่ยนแปลง','Changes')],changes.map(change=>[
+      esc(change.sku),change.creates.length?esc(change.creates.map(item=>item.company+' / '+item.branch+' · Cost '+item.cost).join(', ')):'—',
+      esc(change.updates.map(item=>item.company+' / '+item.branch+' · '+item.key+': '+(item.before??'—')+' → '+item.after).join(', ')||'—')
+    ]))+btn24(t17('ยืนยันบันทึก','Confirm changes'),'commitSkuExcel()','primary'):
+      '<p>'+t17('ไม่มีรายการเปลี่ยนแปลง','No changes found')+'</p>';
+  }catch(error){if(input.isConnected&&input.files[0]===file)review.textContent=error.message}
+}
+async function commitSkuExcel(){
+  const draft=skuExcelDraft;
+  if(!skuExcelAllowed()||!draft?.changes.length)return;
+  const write=()=>{
+    if(skuExcelDraft!==draft||!skuExcelAllowed())return;
+    try{
+      const stored=JSON.parse(localStorage.getItem('dji13-demo-smartpos-v1')||'null');
+      if((stored&&JSON.stringify(stored.stock)!==JSON.stringify(db.stock))||
+          JSON.stringify(skuExcelPlan(draft.rows))!==JSON.stringify(draft.changes))
+        return toast(t17('ข้อมูล SKU เปลี่ยนแล้ว กรุณาโหลดล่าสุดและตรวจไฟล์อีกครั้ง','SKU data changed. Reload and preview the workbook again.'));
+      const products=new Map(db.stock.map(product=>[product.id,product]));
+      const at=new Date().toISOString(),batch=id24('SKU');
+      if(!safe24('Excel SKU batch · '+batch,()=>{
+        for(const change of draft.changes){
+          db.stock.push(...change.creates);
+          for(const update of change.updates)products.get(update.id)[update.key]=update.after;
+          const summary=change.creates.length?'Create · '+change.creates.map(item=>item.company+' / '+item.branch+' · Cost '+item.cost).join(', '):
+            change.updates.map(item=>item.company+' / '+item.branch+' · '+item.key+': '+(item.before??'—')+' → '+item.after).join(' | ');
+          db.audit.push({id:id24('AUD'),at,user:myName(),userId:uid24(),batch,sku:change.sku,
+            action:'Excel SKU · '+change.sku+' · '+summary,changes:change.updates,created:change.creates});
+        }
+      }))return;
+      skuExcelDraft=null;
+      closeModal();render();
+      toast(t17('บันทึก SKU แล้ว','SKUs saved')+' · '+draft.changes.length);
+    }catch(error){toast(error.message)}
+  };
+  if(navigator.locks)await navigator.locks.request('dji13-sku-excel',write);
+  else write();
+}
+
 function sharedCatalogHTML25(report=false){let q=report?reportQuery17:skuQuery25,groups=catalog25().filter(g=>matchesCatalog25(g,q)&&(report||skuCategory25==='All'||g.cat===skuCategory25)),itemsFor=g=>report?g.items.filter(p=>(reportCompany17==='All'||p.company===reportCompany17)&&(reportBranch17==='All'||p.branch===reportBranch17)):g.items;groups=groups.filter(g=>itemsFor(g).length);let all=groups.flatMap(itemsFor),serviceRows=db.services.filter(s=>!q||matches20(s,q));let filter='<div class="panel row"><label>'+t17('ค้นหา SKU / ชื่อ / Barcode / SN','Search SKU / name / barcode / SN')+'<input id="skuSearch25" value="'+esc(q)+'" placeholder="DJI / D001" oninput="skuFilter25(this.value,'+report+')"></label>'+(report?'<label>'+t17('บริษัท','Company')+'<select onchange="reportCompany17=this.value;render()">'+opts(['All',...companies],reportCompany17)+'</select></label><label>'+t17('สาขา','Branch')+'<select onchange="reportBranch17=this.value;render()">'+opts(['All',...branches],reportBranch17)+'</select></label>':'<label>'+t17('ประเภทสินค้า','Category')+'<select onchange="skuCategory25=this.value;render()">'+opts(['All',...new Set(catalog25().map(g=>g.cat))],skuCategory25)+'</select></label>')+'</div>';
-return heading(report?t17('รายงานสต็อกสินค้า','Stock report'):t17('SKU Master กลาง','Shared SKU master'),t17('สินค้าใช้ร่วมกันทั้งสองบริษัท · สต็อกแยกเจ้าของและสาขา','One catalog for both companies · inventory separated by owner and branch'))+(!report?'<div class="row" style="margin-bottom:12px">'+(canAction('sku')?btn24('+ สร้าง SKU','skuForm()','primary'):'')+(canBulk20()?btn24('นำเข้า SKU หลายรายการ','bulkOpen20()'):'')+'</div>':'')+filter+(report?stockDemandToggle(false):'')+'<div id="skuCatalogResults25">'+catalogResults25(groups,all,itemsFor,report,serviceRows)+'</div>'}
+return heading(report?t17('รายงานสต็อกสินค้า','Stock report'):t17('SKU Master กลาง','Shared SKU master'),t17('สินค้าใช้ร่วมกันทั้งสองบริษัท · สต็อกแยกเจ้าของและสาขา','One catalog for both companies · inventory separated by owner and branch'))+(!report?'<div class="row" style="margin-bottom:12px">'+(canAction('sku')?btn24('+ สร้าง SKU','skuForm()','primary'):'')+(canBulk20()?btn24('นำเข้า SKU หลายรายการ','bulkOpen20()'):'')+(skuExcelAllowed()?btn24(t17('นำเข้า / ส่งออก SKU Excel','Import / export SKU Excel'),'skuExcelOpen()'):'')+'</div>':'')+filter+(report?stockDemandToggle(false):'')+'<div id="skuCatalogResults25">'+catalogResults25(groups,all,itemsFor,report,serviceRows)+'</div>'}
 function catalogResults25(groups,all,itemsFor,report,serviceRows){const demandIndex=report?stockDemandIndex():null;return (demandIndex?stockDemandHint():'')+'<div class="grid" style="margin-top:16px"><div class="panel"><p>SKU</p><div class="money">'+groups.length+'</div></div><div class="panel"><p>'+t17('คงเหลือรวม','Total on hand')+'</p><div class="money">'+qty25(all)+'</div></div><div class="panel"><p>'+t17('พร้อมขาย','Available')+'</p><div class="money">'+sum(all.map(available25))+'</div></div><div class="panel"><p>'+t17('ล็อก / แยกสถานะ / กำลังโอน','Reserved / non-sellable / transit')+'</p><div class="money">'+sum(all.map(lockedQty24))+' / '+bucketQty25(all)+' / '+transitQty25(all)+'</div></div></div>'+box24(t17('รายการ SKU กลาง','Shared catalog'),table24(['SKU',t17('ชื่อสินค้า','Product'),t17('ประเภท','Category'),'SN/IMEI',t17('ราคาขาย','Price'),...companies,...branches,t17('คงเหลือจริง','On hand'),t17('พร้อมขาย','Available'),...(report?stockDemandHeaders():[]),''],groups.map(g=>{let p=itemsFor(g);return [esc(g.sku),'<strong>'+esc(g.name)+'</strong><div class="muted">'+esc(g.barcode)+'</div>',esc(g.cat),esc(g.tracking==='None'?'—':g.tracking),fmt(g.price),...companies.map(c=>qty25(p.filter(x=>x.company===c))),...branches.map(b=>qty25(p.filter(x=>x.branch===b))),'<b>'+qty25(p)+'</b>',sum(p.map(available25)),...stockDemandCells(p,demandIndex),btn24(t17('ดูแยกบริษัท/สาขา','Details'),'skuDetails25(\''+esc(g.sku)+'\')')+(!report&&canAction('sku')?' '+btn24(t17('แก้ไขข้อมูลกลาง','Edit master'),'editSku25(\''+esc(g.sku)+'\')'):'')]})))+(!report?box24('Service SKU / ไม่ตัดสต็อก',table24(['SKU',t17('ชื่อบริการ','Service'),t17('ราคาเริ่มต้น','Default price'),''],serviceRows.map(s=>[esc(s.sku),esc(s.name),fmt(s.price),canAction('sku')?btn24(t17('แก้ราคา','Edit price'),'editServicePrice('+db.services.indexOf(s)+')'):'']))):'')}
 function skuFilter25(q,report){if(report)reportQuery17=q;else skuQuery25=q;let groups=catalog25().filter(g=>matchesCatalog25(g,q)&&(report||skuCategory25==='All'||g.cat===skuCategory25)),itemsFor=g=>report?g.items.filter(p=>(reportCompany17==='All'||p.company===reportCompany17)&&(reportBranch17==='All'||p.branch===reportBranch17)):g.items;groups=groups.filter(g=>itemsFor(g).length);let el=document.getElementById('skuCatalogResults25');if(el)el.innerHTML=catalogResults25(groups,groups.flatMap(itemsFor),itemsFor,report,db.services.filter(s=>!q||matches20(s,q)))}
 stock=function(){return sharedCatalogHTML25(false)};stockReport17=function(){return sharedCatalogHTML25(true)};
