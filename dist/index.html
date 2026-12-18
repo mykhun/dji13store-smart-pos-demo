@@ -70,6 +70,16 @@
 }
 
 .inventory-tabs26{margin-bottom:18px}.inventory-tabs26 h2{font-size:19px;margin-bottom:12px}.inventory-tabs26 .row{gap:7px}.doc-logo26{display:block;max-width:100%;width:57mm;height:auto}.reference26 .doc-head{border-bottom:0;padding-bottom:12px;grid-template-columns:1.2fr 1fr}.reference26 .doc-type{font-size:25px;color:#202c48}.reference26 .doc-demo{border-bottom:0;text-align:right;font-size:9px}.reference26 .doc-info{padding:10px 0 20px}.reference26 .doc-table th{background:#f0f2f7;color:#535e72;border-top:0;border-bottom:1px solid #202c48}.reference26 .doc-table td{border-bottom:1px solid #c4ccda;padding:8px 7px}.reference26 .doc-blank26 td{height:27px}.reference26 .doc-bottom{display:flex;justify-content:flex-end;margin-top:6px}.reference26 .doc-totals{width:48%;min-width:230px}.reference26 .doc-grand{color:#202c48;border-top:1px solid #202c48;border-bottom:0}.reference26>.doc-words{font-size:11px;color:#626b7c;margin:14px 0}.reference26>.doc-notes26{margin-top:22px;font-size:11px}.reference26 .doc-label{color:#566176;letter-spacing:0;font-weight:600}.reference26 .doc-signatures{margin-top:60px;gap:55px}.reference26 .doc-signline{height:45px}.reference26 .doc-footer{border-top:0;color:#777}.reference26 .doc-pair strong{font-weight:500}
+
+.vendor-bank-field{display:grid;gap:.35em;margin-block:.55em}
+.vendor-bank-picker summary{display:flex;align-items:center;justify-content:space-between;gap:.6em;min-height:44px;padding:.45em .7em;border:1px solid #cbd7e6;border-radius:10px;background:#fff;cursor:pointer}
+.vendor-bank-picker summary::after{content:"▾";color:#52617a}
+.vendor-bank-picker[open] summary::after{content:"▴"}
+.vendor-bank-options{display:grid;gap:4px;max-height:14rem;overflow:auto;padding:5px;margin-top:4px;border:1px solid #dce4f0;border-radius:10px;background:#fff}
+.vendor-bank-label{display:inline-flex;align-items:center;gap:.55em;text-align:start;min-width:0;overflow-wrap:anywhere}
+.vendor-bank-label img{width:25px;height:25px;flex:none;border-radius:5px;object-fit:contain}
+.vendor-bank-options button{min-height:40px;background:#f1f5fa;color:#22354e}
+.vendor-bank-options button[aria-pressed="true"]{background:#dcebf9}
 </style><style>
 body,button,input,select,textarea,dialog,.print-doc21{font-family:"Sarabun",Tahoma,Arial,sans-serif!important}
 body{font-size:15px;line-height:1.55}
@@ -2922,6 +2932,53 @@ function vendorCreditDays(value){
   const text=String(value??'').trim();
   return /^\d+$/.test(text)&&Number.isSafeInteger(Number(text))?text:'';
 }
+// Bank artwork: omise/banks-logo (see bank-logos/LICENSE.txt).
+const vendorBanks23=[
+  ['bbl','ธนาคารกรุงเทพ','Bangkok Bank'],
+  ['kbank','ธนาคารกสิกรไทย','Kasikornbank'],
+  ['ktb','ธนาคารกรุงไทย','Krungthai Bank'],
+  ['scb','ธนาคารไทยพาณิชย์','Siam Commercial Bank'],
+  ['bay','ธนาคารกรุงศรีอยุธยา','Krungsri'],
+  ['ttb','ธนาคารทหารไทยธนชาต','TMBThanachart Bank'],
+  ['gsb','ธนาคารออมสิน','Government Savings Bank'],
+  ['baac','ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร','Bank for Agriculture and Agricultural Cooperatives'],
+  ['ghb','ธนาคารอาคารสงเคราะห์','Government Housing Bank'],
+  ['cimb','ธนาคารซีไอเอ็มบี ไทย','CIMB Thai Bank'],
+  ['uob','ธนาคารยูโอบี','UOB Thailand'],
+  ['tisco','ธนาคารทิสโก้','TISCO Bank'],
+  ['kk','ธนาคารเกียรตินาคินภัทร','Kiatnakin Phatra Bank'],
+  ['lhb','ธนาคารแลนด์ แอนด์ เฮ้าส์','Land and Houses Bank'],
+  ['icbc','ธนาคารไอซีบีซี (ไทย)','ICBC (Thai)'],
+  ['ibank','ธนาคารอิสลามแห่งประเทศไทย','Islamic Bank of Thailand'],
+  ['tcrb','ธนาคารไทยเครดิต','Thai Credit Bank'],
+  ['sc','ธนาคารสแตนดาร์ดชาร์เตอร์ด (ไทย)','Standard Chartered (Thai)'],
+  ['mega','ธนาคารเมกะ สากลพาณิชย์','Mega International Commercial Bank']
+];
+function vendorBankLabel23(value){
+  const bank=vendorBanks23.find(([,th])=>th===value);
+  return bank?'<img src="./bank-logos/'+bank[0]+'.svg" alt=""><span>'+esc(t17(bank[1],bank[2]))+'</span>':
+    '<span>'+esc(value||t17('เลือกธนาคาร','Select bank'))+'</span>';
+}
+function vendorBankPicker23(value=''){
+  const options=['',...vendorBanks23.map(([,th])=>th)];
+  if(value&&!options.includes(value))options.push(value);
+  return '<div class="vendor-bank-field"><span id="vendor-bank-label">'+t17('ธนาคาร','Bank')+'</span>'+
+    '<details class="vendor-bank-picker"><summary aria-labelledby="vendor-bank-label vendor-bank-value">'+
+    '<span id="vendor-bank-value" class="vendor-bank-label">'+vendorBankLabel23(value)+'</span></summary>'+
+    '<input id="v23-bank" type="hidden" value="'+esc(value)+'"><div class="vendor-bank-options">'+
+    options.map(option=>'<button type="button" class="vendor-bank-label" data-bank="'+esc(option)+
+      '" aria-pressed="'+(option===value)+'" onclick="selectVendorBank23(this)">'+
+      (option?vendorBankLabel23(option):t17('ไม่ระบุธนาคาร','No bank selected'))+'</button>').join('')+
+    '</div></details></div>';
+}
+function selectVendorBank23(button){
+  const picker=button.closest('details'),value=button.dataset.bank;
+  picker.querySelector('#v23-bank').value=value;
+  picker.querySelector('#vendor-bank-value').innerHTML=vendorBankLabel23(value);
+  for(const option of picker.querySelectorAll('button'))option.setAttribute('aria-pressed',option===button);
+  picker.open=false;
+  picker.querySelector('summary').focus();
+}
 function vendorFieldInput23(v,key){
   if(key!=='terms')return '<input id="v23-'+key+'" value="'+esc(v[key]||'')+'" '+(key==='name'?'required':'')+'>';
   const days=vendorCreditDays(v.terms);
@@ -2929,8 +2986,8 @@ function vendorFieldInput23(v,key){
     (!days&&v.terms?'<small>'+esc(t17('เงื่อนไขเดิม','Previous terms')+' · '+v.terms)+'</small>':'');
 }
 function vendorsPage23(){return heading(t17('ทะเบียนคู่ค้า','Vendor register'),t17('ข้อมูลคู่ค้า บริษัทที่ได้รับอนุญาต และเอกสารประกอบ','Vendor details, purchasing entity and supporting documents'))+'<div class="panel"><div class="row between"><b>'+t17('รายชื่อ Vendor','Vendor list')+'</b>'+(vendorWrite23()?'<button class="primary" onclick="vendorEditor23()">+ '+t17('ขึ้นทะเบียน Vendor','Register vendor')+'</button>':'')+'</div><div class="scroll"><table><thead><tr><th>Code</th><th>'+t17('ชื่อคู่ค้า','Vendor')+'</th><th>'+t17('บริษัทที่ซื้อเข้า','Purchasing company')+'</th><th>'+t17('สถานะ','Status')+'</th><th>'+t17('เอกสาร','Files')+'</th><th></th></tr></thead><tbody>'+db.vendors.map((v,i)=>'<tr><td>'+esc(v.code)+'</td><td>'+esc(v.name)+'</td><td>'+vendorCompanies(v).map(badge).join(' ')+'</td><td>'+t17(v.active?'เปิดใช้งาน':'ปิดใช้งาน',v.active?'Active':'Inactive')+'</td><td>'+(v.files||[]).length+'</td><td><button class="secondary" onclick="vendorView23('+i+')">'+t17('ดูข้อมูล','View')+'</button> '+(vendorWrite23()?'<button class="secondary" onclick="vendorEditor23('+i+')">'+t17('แก้ไข','Edit')+'</button>':'')+'</td></tr>').join('')+'</tbody></table></div></div>'}
-function vendorView23(i){if(!allowed('vendors'))return;let v=db.vendors[i];if(!v)return;openModal('<h2>'+esc(v.code+' · '+v.name)+'</h2><p>'+esc(vendorCompanies(v).join(' · '))+'</p>'+vendorFields23.map(([k,th,en])=>'<div class="line">'+esc(t17(th,en))+': <b>'+esc(k==='terms'&&vendorCreditDays(v[k])?vendorCreditDays(v[k])+t17(' วัน',' days'):v[k]||'—')+'</b></div>').join('')+'<h3>'+t17('เอกสารแนบ','Attachments')+'</h3>'+((v.files||[]).map(f=>'<div class="line"><a download="'+esc(f.name)+'" href="'+esc(f.data)+'">'+esc(f.type+' · '+f.name)+'</a></div>').join('')||'—'))}
-function vendorEditor23(i=-1){if(!vendorWrite23())return;let v=db.vendors[i]||{company:A,active:true,files:[]};vendorEditing23=i;vendorFiles23=[...(v.files||[])];openModal('<h2>'+t17('ขึ้นทะเบียน / แก้ไข Vendor','Register / edit vendor')+'</h2><form onsubmit="vendorSave23(event)"><label>Vendor Code *<input id="vcode23" required maxlength="40" value="'+esc(v.code||'')+'" '+(i>=0?'readonly':'')+'></label>'+vendorCompanyChecks(v)+vendorFields23.map(([k,th,en])=>'<label>'+esc(t17(th,en))+(k==='name'?' *':'')+vendorFieldInput23(v,k)+'</label>').join('')+'<label>'+t17('สถานะ','Status')+'<select id="vactive23">'+opts(['Active','Inactive'],v.active?'Active':'Inactive')+'</select></label><h3>'+t17('เอกสารประกอบ','Supporting documents')+'</h3><label>'+t17('ประเภทเอกสาร','Document type')+'<select id="vdoctype23">'+opts(['หนังสือรับรองบริษัท','ภ.พ.20','ใบอนุญาตค้าโดรน','หน้าสมุดบัญชีธนาคาร','เงื่อนไขเครดิต / สัญญา','เอกสารอื่นๆ'],'หนังสือรับรองบริษัท')+'</select></label><input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onchange="vendorAttach23(this)"><small>PDF / PNG / JPEG / WEBP · 500 KB / file</small><div id="vendorFiles23"></div><button class="primary">'+t17('บันทึก Vendor','Save vendor')+'</button></form>');vendorFileList23()}
+function vendorView23(i){if(!allowed('vendors'))return;let v=db.vendors[i];if(!v)return;openModal('<h2>'+esc(v.code+' · '+v.name)+'</h2><p>'+esc(vendorCompanies(v).join(' · '))+'</p>'+vendorFields23.map(([k,th,en])=>'<div class="line">'+esc(t17(th,en))+': <b>'+ (k==='bank'&&v.bank?'<span class="vendor-bank-label">'+vendorBankLabel23(v.bank)+'</span>':esc(k==='terms'&&vendorCreditDays(v[k])?vendorCreditDays(v[k])+t17(' วัน',' days'):v[k]||'—'))+'</b></div>').join('')+'<h3>'+t17('เอกสารแนบ','Attachments')+'</h3>'+((v.files||[]).map(f=>'<div class="line"><a download="'+esc(f.name)+'" href="'+esc(f.data)+'">'+esc(f.type+' · '+f.name)+'</a></div>').join('')||'—'))}
+function vendorEditor23(i=-1){if(!vendorWrite23())return;let v=db.vendors[i]||{company:A,active:true,files:[]};vendorEditing23=i;vendorFiles23=[...(v.files||[])];openModal('<h2>'+t17('ขึ้นทะเบียน / แก้ไข Vendor','Register / edit vendor')+'</h2><form onsubmit="vendorSave23(event)"><label>Vendor Code *<input id="vcode23" required maxlength="40" value="'+esc(v.code||'')+'" '+(i>=0?'readonly':'')+'></label>'+vendorCompanyChecks(v)+vendorFields23.map(([k,th,en])=>k==='bank'?vendorBankPicker23(v.bank):'<label>'+esc(t17(th,en))+(k==='name'?' *':'')+vendorFieldInput23(v,k)+'</label>').join('')+'<label>'+t17('สถานะ','Status')+'<select id="vactive23">'+opts(['Active','Inactive'],v.active?'Active':'Inactive')+'</select></label><h3>'+t17('เอกสารประกอบ','Supporting documents')+'</h3><label>'+t17('ประเภทเอกสาร','Document type')+'<select id="vdoctype23">'+opts(['หนังสือรับรองบริษัท','ภ.พ.20','ใบอนุญาตค้าโดรน','หน้าสมุดบัญชีธนาคาร','เงื่อนไขเครดิต / สัญญา','เอกสารอื่นๆ'],'หนังสือรับรองบริษัท')+'</select></label><input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onchange="vendorAttach23(this)"><small>PDF / PNG / JPEG / WEBP · 500 KB / file</small><div id="vendorFiles23"></div><button class="primary">'+t17('บันทึก Vendor','Save vendor')+'</button></form>');vendorFileList23()}
 function vendorFileList23(){let el=document.getElementById('vendorFiles23');if(el)el.innerHTML=vendorFiles23.map((f,i)=>'<div class="row between line"><span>'+esc(f.type+' · '+f.name)+'</span><button type="button" class="danger" onclick="vendorFiles23.splice('+i+',1);vendorFileList23()">'+t17('ลบ','Remove')+'</button></div>').join('')}
 async function vendorAttach23(input){if(!vendorWrite23()||vendorBusy23)return;let f=input.files?.[0],type=val16('vdoctype23');if(!f||f.size>500000||!/^image\/(png|jpeg|webp)$|^application\/pdf$/.test(f.type))return toast(t17('ไฟล์ไม่รองรับหรือใหญ่เกิน 500 KB','Unsupported file or over 500 KB'));if(vendorFiles23.length>=8)return toast('Maximum 8 files');vendorBusy23=true;let target=vendorFiles23;try{let data=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});if(target===vendorFiles23&&document.getElementById('vendorFiles23')){target.push({type,name:f.name,data});vendorFileList23()}}catch{toast('Cannot read file')}finally{vendorBusy23=false;input.value=''}}
 function vendorSave23(e){e.preventDefault();if(!vendorWrite23()||vendorBusy23)return;let i=vendorEditing23,old=db.vendors[i],code=val16('vcode23').trim(),name=val16('v23-name').trim(),selected=companies.filter(company=>[...modal.querySelectorAll('input[name=vendorCompanies]:checked')].some(input=>input.value===company));if(!/^[A-Za-z0-9_-]{1,40}$/.test(code)||!name||!selected.length||db.vendors.some((v,j)=>j!==i&&normalized(v.code)===normalized(code)))return toast(t17('ตรวจสอบรหัส ชื่อ และบริษัท','Check code, name and company'));let v={...old,code,company:selected[0],companies:selected,active:val16('vactive23')==='Active',files:[...vendorFiles23],updatedAt:new Date().toISOString(),updatedBy:myName()};const days=val16('v23-terms').trim();if(days&&!vendorCreditDays(days))return toast(t17('กรอกจำนวนวันเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป','Enter a whole number of days, 0 or greater'));for(let [k] of vendorFields23)v[k]=val16('v23-'+k).trim();if(!days&&old?.terms&&!vendorCreditDays(old.terms))v.terms=old.terms;if(i>=0)db.vendors[i]=v;else db.vendors.push(v);try{save()}catch{if(i>=0)db.vendors[i]=old;else db.vendors.pop();return toast(t17('พื้นที่จัดเก็บไม่เพียงพอ','Storage limit reached'))}closeModal();render();toast(t17('บันทึก Vendor แล้ว','Vendor saved'))}
