@@ -85,6 +85,11 @@
 .vendor-bank-logo{display:inline-grid;place-items:center;width:30px;height:30px;flex:none;border-radius:7px}.vendor-bank-logo img{width:21px;height:21px;object-fit:contain}
 .vendor-bank-options button{min-height:40px;background:#f1f5fa;color:#22354e}
 .vendor-bank-options button[aria-pressed="true"]{background:#dcebf9}
+.sku-create-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.sku-create-fields label{min-width:0;margin:0}
+.sku-create-fields input,.sku-create-fields select{width:100%;min-height:44px}
+.sku-create-fields label[hidden],#flexSettings[hidden]{display:none}
+@media(max-width:600px){.sku-create-fields{grid-template-columns:minmax(0,1fr)}}
 </style><style>
 body,button,input,select,textarea,dialog,.print-doc21{font-family:"Sarabun",Tahoma,Arial,sans-serif!important}
 body{font-size:15px;line-height:1.55}
@@ -798,8 +803,71 @@ const normalized=s=>s.trim().toUpperCase();
 function serialList(v){return v.split(/[\n,;]+/).map(normalized).filter(Boolean)}
 function usedSerial(s){return db.stock.some(p=>p.serials.includes(s))||db.sales.some(d=>!d.voided&&d.lines.some(l=>(l.soldSerials||[]).includes(s)))}
 function parseReceive(p,q,v){if(!tracked(p))return [];let ss=serialList(v);if(ss.length!==q||new Set(ss).size!==q||ss.some(usedSerial)){toast('ต้องระบุหมายเลขครบตามจำนวน ไม่ซ้ำ และไม่เคยรับเข้าหรือขายแล้ว');return null}if(p.tracking==='IMEI'&&ss.some(s=>!/^\d{15}$/.test(s))){toast('IMEI ต้องเป็นตัวเลข 15 หลัก');return null}return ss}
-function skuForm(){openModal('<h2>สร้าง SKU / New SKU</h2><form onsubmit="createSKU(event)"><label>SKU / Barcode<input id="newSku" required maxlength="40"></label><label>ชื่อสินค้า / Product name<input id="newName" required maxlength="120"></label><label>ประเภทสินค้า<select id="newCat"><option>Drone</option><option>Camera</option><option>Audio</option><option>Accessory</option><option>Other</option></select></label><div class="row"><label>ราคาขาย<input type="number" min="0.01" step=".01" id="newPrice" required></label><label>'+costLabel19()+'<input type="number" min="0" step=".01" id="newCost" required></label></div><label>ต้องรับเข้าด้วย SN/IMEI หรือไม่?<select id="newTracking" required><option value="" selected disabled>เลือกวิธีติดตาม</option><option value="None">ไม่ต้องระบุ / Quantity only</option><option value="SN">ใช่ — Serial Number (SN)</option><option value="IMEI">ใช่ — IMEI</option></select></label><p>สร้าง SKU ร่วมกันทั้งสองบริษัท โดยสต็อกเริ่มต้นเป็น 0 และแยกเจ้าของสินค้า</p><div class="row"><button class="primary">บันทึก SKU</button><button type="button" class="secondary" onclick="closeModal()">ยกเลิก</button></div></form>')}
-function createSKU(e){e.preventDefault();let val=id=>document.getElementById(id).value,sku=normalized(val('newSku')),name=val('newName').trim(),tracking=val('newTracking'),price=Number(val('newPrice')),cost=costInput19(Number(val('newCost')));if(!/^[A-Z0-9_-]+$/.test(sku)||!name||!['None','SN','IMEI'].includes(tracking)||!Number.isFinite(price)||price<=0||!Number.isFinite(cost)||cost<0)return toast('ตรวจสอบ SKU และข้อมูล');if(db.stock.some(p=>p.sku===sku))return toast('SKU นี้มีอยู่แล้ว');companies.forEach((company,i)=>db.stock.push({id:sku+'-'+i,sku,name,cat:val('newCat'),price,cost,company,qty:0,tracking,serials:[]}));save();closeModal();nav('stock');toast('สร้าง SKU สำเร็จ')}
+function skuForm(){
+  if(!canAction('sku'))return;
+  const field=(th,en,html)=>'<label>'+t17(th,en)+html+'</label>';
+  openModal('<h2>'+t17('สร้าง SKU','New SKU')+'</h2><form onsubmit="createSKU(event)">'+
+    field('ชนิด SKU','SKU kind','<select id="skuKind" onchange="toggleServiceSku()"><option value="stock">'+
+      t17('สินค้าสต็อก','Stock item')+'</option><option value="service">'+t17('บริการ','Service')+'</option></select>')+
+    '<div class="sku-create-fields">'+
+    field('SKU','SKU','<input id="newSku" required maxlength="40">')+
+    field('ชื่อสินค้า','Name','<input id="newName" required maxlength="120">')+
+    field('บาร์โค้ด','Barcode','<input id="newBarcode" maxlength="80">')+
+    field('ประเภทสินค้า','Category','<select id="newCat">'+opts(['Drone','Camera','Audio','Accessory','Other'],'Other')+'</select>')+
+    field('ราคาขาย','Selling price','<input type="number" min="0.01" step="any" id="newPrice" required>')+
+    field('Tracking ตอนรับเข้า','Receiving tracking','<select id="newTracking" required><option value="" disabled selected>'+
+      t17('เลือกวิธีติดตาม','Select tracking')+'</option><option value="None">'+
+      t17('NON · ไม่ต้องกรอกหมายเลข','NON · Quantity only')+'</option><option value="SN">'+
+      t17('YES · ต้องกรอก SN','YES · Serial number required')+'</option><option value="IMEI">'+
+      t17('YES · ต้องกรอก IMEI','YES · IMEI required')+'</option></select>')+
+    companies.map((company,index)=>field('ต้นทุน '+company+' (ก่อน VAT)','Cost '+company+' (before VAT)',
+      '<input type="number" min="0" step="any" id="newCost'+index+'" value="0" required>')).join('')+
+    '</div><div id="flexSettings" hidden><label><input type="checkbox" id="freeText"> '+
+    t17('อนุญาตแก้รายละเอียด','Allow custom description')+'</label><label><input type="checkbox" id="freePrice"> '+
+    t17('อนุญาตแก้ราคา','Allow custom price')+'</label></div>'+
+    '<div class="row"><button class="primary">'+t17('บันทึก SKU','Save SKU')+
+    '</button><button type="button" class="secondary" onclick="closeModal()">'+t17('ยกเลิก','Cancel')+'</button></div></form>');
+}
+function toggleServiceSku(){
+  const service=val16('skuKind')==='service';
+  document.getElementById('flexSettings').hidden=!service;
+  document.getElementById('newPrice').min=service?'0':'0.01';
+  for(const id of ['newCat','newTracking',...companies.map((_,i)=>'newCost'+i)]){
+    const input=document.getElementById(id);
+    input.disabled=service;
+    input.closest('label').hidden=service;
+  }
+}
+function newStockSkuRows({sku,name,barcode,cat,price,tracking,costs}){
+  return companies.flatMap((company,i)=>branches.map((branch,j)=>({
+    id:sku+'-'+i+'-B'+j,sku,name,barcode,cat,price,tracking,cost:costs[company]??0,
+    company,branch,qty:0,serials:[]
+  })));
+}
+function createSKU(event){
+  event.preventDefault();
+  if(!canAction('sku'))return;
+  const service=val16('skuKind')==='service';
+  const sku=normalized(val16('newSku')),name=val16('newName').trim();
+  const barcode=normalized(val16('newBarcode'))||sku,cat=val16('newCat'),tracking=val16('newTracking');
+  const priceText=val16('newPrice'),price=Number(priceText);
+  const costInputs=companies.map((_,i)=>val16('newCost'+i));
+  const costs=Object.fromEntries(companies.map((company,i)=>[company,Number(costInputs[i])]));
+  if(!/^[A-Z0-9_-]{1,40}$/.test(sku)||!name||!priceText||!Number.isFinite(price)||price<(service?0:0.01)||
+    (!service&&(!['None','SN','IMEI'].includes(tracking)||costInputs.some(value=>value===''||!Number.isFinite(Number(value))||Number(value)<0)))){
+    return toast(t17('ตรวจสอบ SKU ราคา ต้นทุน และวิธีติดตาม','Check SKU, price, costs and tracking'));
+  }
+  if([...db.stock,...db.services].some(p=>[normalized(p.sku),normalized(p.barcode||p.sku)].some(value=>value===sku||value===barcode)))
+    return toast(t17('SKU หรือบาร์โค้ดซ้ำ','Duplicate SKU or barcode'));
+  const action=(service?'Create service SKU ':'Create stock SKU ')+sku;
+  if(!safe24(action,()=>{
+    if(service)db.services.push({sku,name,barcode,price,freeText:document.getElementById('freeText').checked,
+      freePrice:document.getElementById('freePrice').checked});
+    else db.stock.push(...newStockSkuRows({sku,name,barcode,cat,price,tracking,costs}));
+  }))return;
+  closeModal();render();
+  toast(t17('สร้าง SKU แล้ว','SKU created'));
+}
 const oldStock=stock;stock=function(){return oldStock().replace('<div class="grid"','<button class="primary" style="margin-bottom:15px" onclick="skuForm()">+ สร้าง SKU / New SKU</button><div class="grid"').replace('<th>Stock</th>','<th>Tracking</th><th>Stock</th>').replaceAll(/<td>(Azure|BigCam)<\/td><td><b/g,(m,supplier)=>m).replace(/<tbody>[\s\S]*?<\/tbody>/,'<tbody>'+db.stock.map(p=>'<tr><td>'+esc(p.id)+'</td><td>'+esc(p.name)+'</td><td>'+badge(p.company)+'</td><td>'+supplier[p.company]+'</td><td>'+esc(serialText(p))+'</td><td><b>'+p.qty+'</b> '+(tracked(p)?'<button class="secondary" onclick="viewSerials(\''+p.id+'\')">ดู '+p.tracking+'</button>':'')+'</td><td>'+fmt(p.price)+'</td></tr>').join('')+'</tbody>')};
 function viewSerials(id){let p=find(id);openModal('<h2>'+esc(p.name)+'</h2>'+badge(p.company)+'<p>'+p.tracking+' คงเหลือ '+p.serials.length+' รายการ</p><div class="scroll" style="max-height:350px">'+p.serials.map(s=>'<div class="line">'+esc(s)+'</div>').join('')+'</div><button class="secondary" onclick="closeModal()">ปิด</button>')}
 const oldPurchase=purchase;purchase=function(){return oldPurchase().replace('id="pp"','id="pp" onchange="receiveFields()"').replace('<button class="primary" type="submit">รับสินค้า</button>','<div id="receiveFields"></div><button class="primary" type="submit">รับสินค้า</button>')};
@@ -840,7 +908,6 @@ cards=function(list){let rows=list.filter(p=>p.branch===branch);return '<table><
 const branchAdd=add;add=function(id){if(find(id)?.branch!==branch)return toast('สินค้าไม่ได้อยู่สาขาที่เลือก');return branchAdd(id)};
 const branchCommit=commitSale;commitSale=function(){if(cart.some(l=>find(l.id).branch!==branch))return toast('ตรวจสอบสาขา');let before=db.sales.length;branchCommit();db.sales.slice(before).forEach(d=>{d.branch=branch;d.center=center});save();render()};
 const branchQuote=quote;quote=function(){let before=db.quotes.length;branchQuote();db.quotes.slice(before).forEach(d=>{d.branch=branch;d.center=center});save()};
-const branchCreate=createSKU;createSKU=function(e){branchCreate(e);migrateBranches(db);save();render()};
 const branchStock=stock;stock=function(){return branchStock().replace('<th>Company</th>','<th>Company</th><th>Branch</th>').replace(/<tbody>[\s\S]*?<\/tbody>/,'<tbody>'+db.stock.map(p=>'<tr><td>'+esc(p.sku)+'</td><td>'+esc(p.name)+'</td><td>'+badge(p.company)+'</td><td>'+esc(p.branch)+'</td><td>'+supplier[p.company]+'</td><td>'+esc(serialText(p))+'</td><td>'+p.qty+' '+(tracked(p)?'<button class="secondary" onclick="viewSerials(\''+p.id+'\')">ดู '+p.tracking+'</button>':'')+'</td><td>'+fmt(p.price)+'</td></tr>').join('')+'</tbody>')};
 const receiveBefore=receive;receive=function(e){let p=find(document.getElementById('pp').value),before=db.purchases.length;receiveBefore(e);if(db.purchases.length>before){db.purchases[0].branch=p.branch;save();render()}};
 const moveBefore=moveStock;moveStock=function(e){let p=find(document.getElementById('tp').value),before=db.transfers.length;moveBefore(e);if(db.transfers.length>before){db.transfers[0].branch=p.branch;save();render()}};
@@ -947,9 +1014,6 @@ const oldOrderPage=orderPage;orderPage=function(){return oldOrderPage()+'<div cl
 const renderOrderPrevious=render;render=function(){if(page==='purchase'){document.getElementById('nav').innerHTML=pages.map(([k,i,t])=>'<button class="'+(page===k?'active':'')+'" onclick="nav(\''+k+'\')">'+i+'　'+t+'</button>').join('');app.innerHTML=orderPage();return}renderOrderPrevious()};
 pages.find(p=>p[0]==='purchase')[2]='Waiting List / PI-PO';
 // Service SKUs only affect quotes; no stock is created.
-const previousSkuForm=skuForm;skuForm=function(){previousSkuForm();let form=modal.querySelector('form');let box=document.createElement('div');box.innerHTML='<label>ประเภท SKU<select id="skuKind" onchange="toggleServiceSku()"><option value="stock">สินค้าสต็อก</option><option value="service">บริการ / Non-stock</option></select></label><div id="flexSettings" style="display:none"><label><span><input type="checkbox" id="freeText"> อนุญาตแก้รายละเอียด (Free Text)</span></label><label><span><input type="checkbox" id="freePrice"> อนุญาตแก้ราคา (Flexible Price)</span></label></div>';form.insertBefore(box,form.firstChild)};
-function toggleServiceSku(){let service=document.getElementById('skuKind').value==='service';document.getElementById('flexSettings').style.display=service?'block':'none';document.getElementById('newTracking').disabled=service;document.getElementById('newCost').required=!service;document.getElementById('newPrice').min=service?'0':'0.01'}
-const previousCreateSku=createSKU;createSKU=function(e){if(document.getElementById('skuKind')?.value!=='service'){if(db.services.some(s=>s.sku===normalized(document.getElementById('newSku').value))){e.preventDefault();return toast('SKU ซ้ำ')}return previousCreateSku(e)}e.preventDefault();let v=id=>document.getElementById(id).value,sku=normalized(v('newSku')),name=v('newName').trim(),price=Number(v('newPrice'));if(!/^[A-Z0-9_-]+$/.test(sku)||!name||!Number.isFinite(price)||price<0||db.stock.some(p=>p.sku===sku)||db.services.some(p=>p.sku===sku))return toast('ตรวจสอบข้อมูล SKU');db.services.push({sku,name,price,freeText:document.getElementById('freeText').checked,freePrice:document.getElementById('freePrice').checked});save();closeModal();nav('stock');toast('สร้าง SKU บริการแล้ว')};
 const prevStockServices=stock;stock=function(){return prevStockServices()+'<div class="panel scroll" style="margin-top:16px"><h3>Service SKU / ไม่ตัดสต็อก</h3>'+history(db.services.map(s=>({...s,price:fmt(s.price),freeText:s.freeText?'Yes':'No',freePrice:s.freePrice?'Yes':'No'})),['sku','name','price','freeText','freePrice'])+'</div>'};
 let quoteCustomer='',quoteDiscount=0,quoteBU='',quoteCreditDays=0;
 let saleCreditDays=0,saleBillType='sale';
@@ -3451,10 +3515,8 @@ function skuExcelPlan(rows){
       if(rawBarcode)fields.barcode=barcode;
       if(cat)fields.cat=cat;
       if(priceText!=='')fields.price=skuExcelNumber(priceText,true);
-      const creates=!group?companies.flatMap((company,i)=>branches.map((branch,j)=>({
-        id:sku+'-'+i+'-B'+j,sku,name,barcode,cat:cat||'Other',price:fields.price,cost:companyCosts[company]??0,
-        company,branch,qty:0,tracking:tracking||'None',serials:[]
-      }))):[];
+      const creates=!group?newStockSkuRows({sku,name,barcode,cat:cat||'Other',price:fields.price,
+        tracking:tracking||'None',costs:companyCosts}):[];
       const updates=(group?.items||[]).flatMap(product=>{
         const next={...fields};
         if(companyCosts[product.company]!==undefined)next.cost=companyCosts[product.company];
