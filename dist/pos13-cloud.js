@@ -39,6 +39,59 @@
     if(s.expires_at-90<Date.now()/1000)s=await auth('refresh_token',{refresh_token:s.refresh_token});
     return s.access_token;
   }
+  var vendorBucket='pos13-vendor-documents';
+  var vendorPDFLimit=150000000;
+  function requireVendorPdfAdmin(){
+    if(session()?.member?.role!=='admin')throw new Error('Vendor PDF access denied');
+  }
+  async function vendorPdfUpload(file){
+    requireVendorPdfAdmin();
+    if(file.type!=='application/pdf'||!file.size||file.size>vendorPDFLimit)
+      throw new Error('Unsupported vendor PDF');
+    var path=crypto.randomUUID()+'.pdf';
+    var storageOrigin=URL_.replace('.supabase.co','.storage.supabase.co');
+    var tusEndpoint=storageOrigin+'/storage/v1/upload/resumable';
+    var metadata=Object.entries({bucketName:vendorBucket,objectName:path,contentType:'application/pdf'})
+      .map(([key,value])=>key+' '+btoa(value)).join(',');
+    var create=await fetch(tusEndpoint,{
+      method:'POST',headers:{Authorization:'Bearer '+await token(),apikey:KEY,'Tus-Resumable':'1.0.0',
+        'Upload-Length':String(file.size),'Upload-Metadata':metadata}
+    });
+    var locationHeader=create.headers.get('Location');
+    if(!create.ok||!locationHeader)throw new ApiError(create.status,'Could not start vendor PDF upload');
+    var uploadURL=new URL(locationHeader,tusEndpoint);
+    if(uploadURL.origin!==storageOrigin||!uploadURL.pathname.startsWith('/storage/v1/upload/resumable/'))
+      throw new Error('Unexpected upload URL');
+    var chunkSize=6*1024*1024;
+    for(var offset=0;offset<file.size;){
+      var end=Math.min(offset+chunkSize,file.size);
+      var chunk=await fetch(uploadURL,{
+        method:'PATCH',headers:{Authorization:'Bearer '+await token(),apikey:KEY,'Tus-Resumable':'1.0.0',
+          'Content-Type':'application/offset+octet-stream','Upload-Offset':String(offset)},
+        body:file.slice(offset,end)
+      });
+      if(!chunk.ok||chunk.headers.get('Upload-Offset')!==String(end))
+        throw new ApiError(chunk.status,'Vendor PDF upload interrupted');
+      offset=end;
+    }
+    return path;
+  }
+  async function vendorPdfDownload(path){
+    requireVendorPdfAdmin();
+    if(!/^[0-9a-f-]{36}\.pdf$/.test(path))throw new Error('Invalid vendor PDF path');
+    var response=await fetch(URL_+'/storage/v1/object/authenticated/'+vendorBucket+'/'+path,{
+      headers:{apikey:KEY,Authorization:'Bearer '+await token()}
+    });
+    if(!response.ok)throw new ApiError(response.status,'Vendor PDF download failed');
+    return response.blob();
+  }
+  window.pos13VendorPDF={
+    available:()=>session()?.member?.role==='admin',
+    maxBytes:vendorPDFLimit,
+    upload:vendorPdfUpload,
+    download:vendorPdfDownload
+  };
+
   async function rest(method,path,body,extra,retried){
     var h={apikey:KEY,Authorization:'Bearer '+await token(),'Accept-Profile':SCHEMA,'Content-Profile':SCHEMA};
     if(body!==undefined)h['Content-Type']='application/json';
@@ -70,7 +123,7 @@
     var seen={},out=[];
     list.forEach(function(item,i){
       var o=item&&typeof item==='object'?item:{};
-      var k=o.id!=null?o.id:o.code!=null?o.code:o.sku!=null?o.sku:o.number!=null?o.number:'#'+i;
+      var k=name==='vendors'&&o.storageKey?o.storageKey:o.id!=null?o.id:o.code!=null?o.code:o.sku!=null?o.sku:o.number!=null?o.number:'#'+i;
       k=String(k);var base=k,n=1;while(seen[k])k=base+'#'+(++n);seen[k]=1;
       out.push({key:k,json:JSON.stringify(item)});
     });
