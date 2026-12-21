@@ -4635,11 +4635,23 @@ function appendSaleItemSheet(book,sales,includeEmpty=false){
   const rows=sales.flatMap(sale=>(sale.lines||[]).map(line=>
     [sale.id,line.sku||'',line.name||'',(line.soldSerials||[]).join(', '),Number(line.qty)||0,
       Number(line.price)||0,Number(line.discountPct)||0,Number(line.netAmount??unitLineRevenue(line))||0,sale.currency||'THB',
-      sale.company||'',sale.branch||'',sale.customer||'',line.service?t17('บริการ','Service'):t17('สินค้า','Product'),line.note||'']));
+      line.company||sale.company||'',line.branch||sale.branch||'',sale.customer||'',line.service?t17('บริการ','Service'):t17('สินค้า','Product'),line.note||'']));
   if(rows.length||includeEmpty)appendExcelSheet(book,t17('รายการสินค้า','Line items'),
     ['เลขบิล','SKU','สินค้า / บริการ','SN / IMEI','จำนวน','ราคาต่อหน่วย','ส่วนลด %','ยอดสุทธิ','สกุลเงิน',
-      'บริษัท','สาขา','ลูกค้า','ประเภทรายการ','หมายเหตุ'],
+      t17('บริษัทที่ขาย','Selling company'),'สาขา','ลูกค้า','ประเภทรายการ','หมายเหตุ'],
     rows,[31,18,34,30,12,23,18,16,13,18,20,30,16,32]);
+}
+function appendSoldSerialSheet(book,sales){
+  const rows=sales.flatMap(sale=>(sale.lines||[]).flatMap(line=>(line.soldSerials||[])
+    .filter(serial=>serial!=null&&String(serial).trim()!=='').map(serial=>[
+      String(serial),line.company||sale.company||'',sale.id,time18(sale),
+      line.branch||sale.branch||'',line.sku||'',line.name||''
+    ])));
+  if(!rows.length)return;
+  appendExcelSheet(book,t17('SN ที่ขาย','Sold serials'),[
+    'SN / IMEI',t17('บริษัทที่ขาย','Selling company'),t17('เลขบิล','Bill number'),
+    t17('วันและเวลา (ไทย)','Date and time (Thailand)'),t17('สาขา','Branch'),'SKU',t17('ชื่อสินค้า','Product name')
+  ],rows,[28,20,31,26,20,20,36]);
 }
 function canDownloadBillExcel(sale){
   return canPrintSale(sale)&&!sale.voided&&allowed('export');
@@ -4673,6 +4685,7 @@ function downloadBillExcel(index){
     [t17('ยอดสุทธิ','Grand total'),gross],
   ],[34,72]);
   appendSaleItemSheet(book,[sale],true);
+  appendSoldSerialSheet(book,[sale]);
   XLSX.writeFile(book,'bill-'+String(sale.id).replace(/[^A-Za-z0-9_-]/g,'_')+'.xlsx',{compression:true});
 }
 function saveRevenueExcel(event){
@@ -4699,6 +4712,7 @@ function saveRevenueExcel(event){
   const saleIds=new Set(financial.filter(d=>d.kind==='ขายสินค้า').map(d=>d.id));
   const selectedSales=[...salesById.values()].filter(sale=>saleIds.has(sale.id));
   appendSaleItemSheet(book,selectedSales);
+  appendSoldSerialSheet(book,selectedSales);
   if(financial.length)appendRevenueAccountingSheets(book,financial,salesById,selectedSales);
   if(purchases.length){
     addSheet(t17('เอกสารซื้อและรับเข้า','Purchase documents'),
