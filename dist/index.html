@@ -1016,6 +1016,7 @@ pages.find(p=>p[0]==='purchase')[2]='Waiting List / PI-PO';
 // Service SKUs only affect quotes; no stock is created.
 const prevStockServices=stock;stock=function(){return prevStockServices()+'<div class="panel scroll" style="margin-top:16px"><h3>Service SKU / ไม่ตัดสต็อก</h3>'+history(db.services.map(s=>({...s,price:fmt(s.price),freeText:s.freeText?'Yes':'No',freePrice:s.freePrice?'Yes':'No'})),['sku','name','price','freeText','freePrice'])+'</div>'};
 let quoteCustomer='',quoteDiscount=0,quoteBU='',quoteCreditDays=0;
+let quoteDueUnspecified=false,quoteDeliveryDate='';
 let saleCreditDays=0,saleBillType='sale';
 function quoteEditorStart(){draftQuote=cart.map(l=>{let p=saleLineProduct(l);return {sku:p.sku,name:p.name,price:l.service||lineCashDiscount17(l)?money17(unitNet17(l)/l.qty):p.price,qty:l.qty,tracking:p.tracking,unallocated:true,service:!!l.service,freePrice:p.freePrice}});quoteCustomer=customer;quoteBuyer19={...buyer};quoteDiscount=discount;quoteEditor()}
 function quoteEditor(){let html='<h2>สร้างใบเสนอราคา / Quotation</h2><p>รายการบริการที่กำหนด Free Text / Flexible Price สามารถปรับได้</p><label>'+t17("ชื่อลูกค้า / ชื่อบริษัท *","Customer / Company name *")+'<input value="'+esc(quoteCustomer)+'" oninput="quoteCustomer=this.value"></label>'+buyerInputs19("quoteBuyer19",quoteBuyer19)+'<div class="row"><label>เพิ่ม SKU บริการ<select id="qservice">'+db.services.map((s,i)=>'<option value="'+i+'">'+esc(s.sku+' - '+s.name)+'</option>').join('')+'</select></label><button class="secondary" onclick="addQuoteService()" '+(!db.services.length?'disabled':'')+'>+ เพิ่ม</button></div><div class="scroll"><table><thead><tr><th>รายละเอียด</th><th>จำนวน</th><th>ราคาต่อหน่วย</th><th></th></tr></thead><tbody>'+draftQuote.map((l,i)=>'<tr><td><small>'+esc(l.sku||'')+'</small><br>'+(l.freeText?'<input aria-label="รายละเอียด" value="'+esc(l.name)+'" oninput="draftQuote['+i+'].name=this.value">':esc(l.name))+'</td><td><input type="number" min="1" step="1" value="'+l.qty+'" oninput="quoteQty('+i+',this.value)"></td><td>'+(l.freePrice?'<input type="number" min="0" step=".01" value="'+l.price+'" oninput="quotePrice('+i+',this.value)">':fmt(l.price))+'</td><td><button class="danger" onclick="draftQuote.splice('+i+',1);quoteEditor()">ลบ</button></td></tr>').join('')+'</tbody></table></div><div class="row between line"><label>ส่วนลด<input type="number" min="0" value="'+quoteDiscount+'" oninput="quoteDiscount=Math.max(0,Number(this.value)||0);updateQuoteTotal()"></label><b id="quoteTotal">สุทธิ '+fmt(Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-quoteDiscount))+'</b></div><div class="row"><button class="primary" onclick="saveFlexibleQuote()">บันทึกใบเสนอราคา</button><button class="secondary" onclick="closeModal()">ยกเลิก</button></div>';if(modal.open)modal.innerHTML=html;else openModal(html)}
@@ -1023,7 +1024,7 @@ function addQuoteService(){let s=db.services[Number(document.getElementById('qse
 function quoteQty(i,v){let n=Number(v);draftQuote[i].qty=Number.isInteger(n)&&n>0?n:NaN;updateQuoteTotal()}
 function quotePrice(i,v){let n=Number(v);if(draftQuote[i].freePrice)draftQuote[i].price=v!==''&&Number.isFinite(n)&&n>=0?n:NaN;updateQuoteTotal()}
 function updateQuoteTotal(){document.getElementById('quoteTotal').textContent='สุทธิ '+fmt(Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-quoteDiscount))}
-function saveFlexibleQuote(){if(!draftQuote.length||draftQuote.some(l=>!l.name.trim()||!Number.isInteger(l.qty)||l.qty<1||!Number.isFinite(l.price)||l.price<0))return toast('ตรวจสอบรายละเอียด');let q={id:'QT-'+Date.now(),date:date(),customer:quoteCustomer||'Walk-in',lines:draftQuote.map(l=>({...l})),amount:Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-quoteDiscount),branch,center:quoteBU,creditDays:quoteCreditDays,due:datePlus18(quoteCreditDays)};db.quotes.push(q);save();closeModal();showDoc(q,'quote')}
+function saveFlexibleQuote(){if(!draftQuote.length||draftQuote.some(l=>!l.name.trim()||!Number.isInteger(l.qty)||l.qty<1||!Number.isFinite(l.price)||l.price<0))return toast('ตรวจสอบรายละเอียด');let q={id:'QT-'+Date.now(),date:date(),customer:quoteCustomer||'Walk-in',lines:draftQuote.map(l=>({...l})),amount:Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-quoteDiscount),branch,center:quoteBU,...quoteScheduleFields()};db.quotes.push(q);save();closeModal();showDoc(q,'quote')}
 quote=quoteEditorStart;
 const posFlexiblePrevious=pos;pos=function(){return posFlexiblePrevious().replace(/<button class="secondary w" style="margin-top:8px" [^>]*onclick="quote\(\)">/,'<button class="secondary w" style="margin-top:8px" onclick="quote()">')};
 const docsFlexiblePrevious=docs;docs=function(){return docsFlexiblePrevious().replace('<h3>Quotations / ใบเสนอราคา</h3>','<div class="row between"><h3>Quotations / ใบเสนอราคา</h3><button class="primary" onclick="quoteEditorStart()">+ สร้างใบเสนอราคา</button></div>')};
@@ -2452,6 +2453,8 @@ function salesPaper(d,type,copy=false,renderOnly=false){
     [t17('พนักงานขาย','Salesperson'),d.seller||'—'],
     ...(quote?[[t17('ยืนราคาถึง','Valid until'),d.validUntil||'—']]:[]),...(isSale&&!delivery?[[t17('ช่องทางชำระ','Payment method'),d.payment||'—']]:[]),
     ...(showReferences?[['Tracking',d.delivery?.tracking||'—']]:[]),...documentTermsPairs(termsRecord),
+    ...(quote?[[t17('วันจัดส่งสินค้า','Delivery date'),d.deliveryDate||t17('ไม่ระบุ','Unspecified')],
+      ...(!d.due?[[t17('วันครบกำหนดชำระ','Payment due date'),t17('ไม่ระบุ','Unspecified')]]:[])]:[]),
     ...(d.zeroIssue?[[t17('เหตุผล / งานที่เบิก','Issue reason'),d.zeroIssue.reason],
       [t17('ผู้รับสินค้า','Recipient'),d.zeroIssue.recipient],...(showReferences?[[t17('เลขอ้างอิงการเบิก','Issue reference'),d.zeroIssue.reference]]:[])]:[]),
     ...(d.creditSettlement&&!delivery?[[t17('รับชำระเมื่อ','Payment received at'),time18({timestamp:d.creditSettlement.at})],
@@ -3650,14 +3653,14 @@ const mayInvoice28=d=>allowed('docs')&&allowed('invoiceEdit28')&&docScope28(d)&&
 const snapshot28=d=>{let x=clone28(d);delete x.history28;return x};
 function audit28(action,d){db.audit??=[];db.audit.push({id:newId(),at:new Date().toISOString(),user:myName(),action:action+' · '+d.id})}
 const beginQuote28=quoteEditorStart;
-quoteEditorStart=function(){editDocument28=null;quoteBU='';quoteCreditDays=0;quoteDays18=7;quoteTerms18=defaultQuoteTerms28;quoteSearch22='';beginQuote28()};
+quoteEditorStart=function(){editDocument28=null;quoteBU='';quoteCreditDays=0;quoteDueUnspecified=false;quoteDeliveryDate='';quoteDays18=7;quoteTerms18=defaultQuoteTerms28;quoteSearch22='';beginQuote28()};
 quote=quoteEditorStart;
-function editDoc28(type,i){let d=(type==='quote'?db.quotes:db.invoices)[i];if(!d||!(type==='quote'?mayQuote28(d):mayInvoice28(d)))return toast(t17('ไม่มีสิทธิ์แก้ไขเอกสาร','Editing not permitted'));editDocument28={type,i};quoteBU='';quoteCreditDays=d.creditDays??0;invoiceDue28=d.due||'';draftQuote=clone28(d.lines);quoteCustomer=d.customer;quoteBuyer19={...d.buyer};quoteCompany16=d.company||'DJI13STORE';quoteDiscount=Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-d.amount);quoteDays18=d.validDays28||Math.max(1,Math.round((Date.parse(d.validUntil)-Date.parse(isoDay18(d)))/86400000)||7);quoteTerms18=d.terms||'';quoteSearch22='';quoteEditor()}
+function editDoc28(type,i){let d=(type==='quote'?db.quotes:db.invoices)[i];if(!d||!(type==='quote'?mayQuote28(d):mayInvoice28(d)))return toast(t17('ไม่มีสิทธิ์แก้ไขเอกสาร','Editing not permitted'));editDocument28={type,i};quoteBU='';quoteCreditDays=d.creditDays??0;quoteDueUnspecified=!d.due;quoteDeliveryDate=d.deliveryDate||'';invoiceDue28=d.due||'';draftQuote=clone28(d.lines);quoteCustomer=d.customer;quoteBuyer19={...d.buyer};quoteCompany16=d.company||'DJI13STORE';quoteDiscount=Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-d.amount);quoteDays18=d.validDays28||Math.max(1,Math.round((Date.parse(d.validUntil)-Date.parse(isoDay18(d)))/86400000)||7);quoteTerms18=d.terms||'';quoteSearch22='';quoteEditor()}
 let invoiceDue28='';
 const quoteEditor28=quoteEditor;
 quoteEditor=function(){quoteEditor28();let state=editDocument28;if(state){let d=(state.type==='quote'?db.quotes:db.invoices)[state.i];modal.querySelector('h2').textContent=t17('แก้ไข','Edit')+' '+d.id;let b=modal.querySelector('[onclick="saveFlexibleQuote()"]');if(b)b.textContent=t17('บันทึกการแก้ไข','Save changes');if(state.type==='invoice'){let validity=modal.querySelector('input[onchange*="quoteDays18"]');if(validity){validity.outerHTML='<input id="invoiceDue28" type="date" value="'+esc(invoiceDue28||d.due||todayISO())+'" onchange="invoiceDue28=this.value">';let input=modal.querySelector('#invoiceDue28');input.parentElement.firstChild.textContent=t17('ครบกำหนดชำระ','Due date')}}}let reason=document.createElement('label');if(state){reason.innerHTML=t17('เหตุผลการแก้ไข *','Revision reason *')+'<input id="revisionReason28" value="'+esc(state.reason||'')+'" oninput="editDocument28.reason=this.value">';modal.insertBefore(reason,modal.querySelector('[onclick="saveFlexibleQuote()"]')?.parentElement||modal.lastElementChild)}};
 const saveQuote28=saveFlexibleQuote;
-saveFlexibleQuote=function(){const source=editDocument28&&db[editDocument28.type==='quote'?'quotes':'invoices'][editDocument28.i];if(editDocument28?.type!=='invoice'&&(!centers.includes(quoteBU)||!validCreditDays(quoteCreditDays)))return toast(t17('เลือก BU และตรวจเครดิตเทอมก่อนบันทึก','Select a BU and enter a valid credit term before saving'));if(!requireOpenBranches(source?.branch||activeBranch17()||branch))return;if(!editDocument28){let n=db.quotes.length;saveQuote28();if(db.quotes.length>n){let d=db.quotes.at(-1);d.root28=d.id;d.rev28=0;d.validDays28=quoteDays18;d.signature28=currentUser()?.signature28||'';audit28('Create quotation',d);save();quoteBU='';center='';render();showDoc(d,'quote')}return}let {type,i,reason}=editDocument28,arr=type==='quote'?db.quotes:db.invoices,d=arr[i];if(!d||!(type==='quote'?mayQuote28(d):mayInvoice28(d)))return toast('ไม่มีสิทธิ์แก้ไข');if(!validBuyer19(quoteCustomer,quoteBuyer19)||!draftQuote.length||draftQuote.some(l=>!String(l.name||'').trim()||!Number.isInteger(l.qty)||l.qty<1||!Number.isFinite(l.price)||l.price<0)||!String(reason||'').trim())return toast('ตรวจสอบรายการและระบุเหตุผลการแก้ไข');if(type==='invoice'&&(!companies.includes(quoteCompany16)||!document.getElementById('invoiceDue28')?.value))return toast('เลือกบริษัทผู้ขาย');let ts=new Date().toISOString(),root=d.root28||d.id.replace(/ Rev\.\d+$/,''),rev=(d.rev28||0)+1,history=[...(d.history28||[]),{at:ts,by:myName(),reason:reason.trim(),previous:snapshot28(d)}];let updated={...d,root28:root,rev28:rev,id:type==='quote'?root+' Rev.'+rev:d.id,customer:quoteCustomer,buyer:{...quoteBuyer19},company:quoteCompany16,lines:clone28(draftQuote),amount:money17(Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-quoteDiscount)),date:date(),timestamp:ts,terms:quoteTerms18,seller:myName(),signature28:currentUser()?.signature28||'',history28:history};if(type==='quote'){updated.validDays28=quoteDays18;updated.validUntil=datePlus18(quoteDays18);updated.center=quoteBU;updated.creditDays=quoteCreditDays;updated.due=datePlus18(quoteCreditDays)}else{updated.due=document.getElementById('invoiceDue28')?.value||invoiceDue28||d.due;updated.creditDays=Math.max(0,creditDaysBetween(isoDay18(d)||todayISO(),updated.due))}arr[i]=updated;audit28(type==='quote'?'Revise quotation':'Edit invoice',updated);editDocument28=null;invoiceDue28='';save();closeModal();render();showDoc(updated,type)};
+saveFlexibleQuote=function(){const source=editDocument28&&db[editDocument28.type==='quote'?'quotes':'invoices'][editDocument28.i];if(editDocument28?.type!=='invoice'&&(!centers.includes(quoteBU)||!validQuoteSchedule()))return toast(t17('เลือก BU และตรวจเครดิตเทอมกับวันจัดส่งก่อนบันทึก','Select a BU and check the credit term and delivery date before saving'));if(!requireOpenBranches(source?.branch||activeBranch17()||branch))return;if(!editDocument28){let n=db.quotes.length;saveQuote28();if(db.quotes.length>n){let d=db.quotes.at(-1);d.root28=d.id;d.rev28=0;d.validDays28=quoteDays18;d.signature28=currentUser()?.signature28||'';audit28('Create quotation',d);save();quoteBU='';center='';render();showDoc(d,'quote')}return}let {type,i,reason}=editDocument28,arr=type==='quote'?db.quotes:db.invoices,d=arr[i];if(!d||!(type==='quote'?mayQuote28(d):mayInvoice28(d)))return toast('ไม่มีสิทธิ์แก้ไข');if(!validBuyer19(quoteCustomer,quoteBuyer19)||!draftQuote.length||draftQuote.some(l=>!String(l.name||'').trim()||!Number.isInteger(l.qty)||l.qty<1||!Number.isFinite(l.price)||l.price<0)||!String(reason||'').trim())return toast('ตรวจสอบรายการและระบุเหตุผลการแก้ไข');if(type==='invoice'&&(!companies.includes(quoteCompany16)||!document.getElementById('invoiceDue28')?.value))return toast('เลือกบริษัทผู้ขาย');let ts=new Date().toISOString(),root=d.root28||d.id.replace(/ Rev\.\d+$/,''),rev=(d.rev28||0)+1,history=[...(d.history28||[]),{at:ts,by:myName(),reason:reason.trim(),previous:snapshot28(d)}];let updated={...d,root28:root,rev28:rev,id:type==='quote'?root+' Rev.'+rev:d.id,customer:quoteCustomer,buyer:{...quoteBuyer19},company:quoteCompany16,lines:clone28(draftQuote),amount:money17(Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-quoteDiscount)),date:date(),timestamp:ts,terms:quoteTerms18,seller:myName(),signature28:currentUser()?.signature28||'',history28:history};if(type==='quote'){updated.validDays28=quoteDays18;updated.validUntil=datePlus18(quoteDays18);updated.center=quoteBU;Object.assign(updated,quoteScheduleFields())}else{updated.due=document.getElementById('invoiceDue28')?.value||invoiceDue28||d.due;updated.creditDays=Math.max(0,creditDaysBetween(isoDay18(d)||todayISO(),updated.due))}arr[i]=updated;audit28(type==='quote'?'Revise quotation':'Edit invoice',updated);editDocument28=null;invoiceDue28='';save();closeModal();render();showDoc(updated,type)};
 function historyDoc28(type,i){let d=(type==='quote'?db.quotes:db.invoices)[i];if(!d||!allowed('docs')||!docScope28(d))return;openModal('<h2>'+t17('ประวัติการแก้ไข','Revision history')+' · '+esc(d.id)+'</h2><div class="scroll"><table><thead><tr><th>ฉบับเดิม</th><th>วันเวลา</th><th>ผู้แก้ไข</th><th>เหตุผล</th><th></th></tr></thead><tbody>'+((d.history28||[]).map((h,j)=>'<tr><td>'+esc(h.previous.id)+'</td><td>'+esc(time18({timestamp:h.at}))+'</td><td>'+esc(h.by)+'</td><td>'+esc(h.reason)+'</td><td><button class="secondary" onclick="oldDoc28(\''+type+'\','+i+','+j+')">ดูฉบับเดิม</button></td></tr>').join('')||'<tr><td colspan="5">ยังไม่มีการแก้ไข</td></tr>')+'</tbody></table></div>')}
 function oldDoc28(type,i,j){let d=(type==='quote'?db.quotes:db.invoices)[i];if(!allowed('docs')||!d||!docScope28(d))return;let old=d.history28?.[j]?.previous;if(old){showDoc(old,type);let el=document.createElement('div');el.className='notice';el.textContent='เอกสารฉบับก่อนแก้ไข / Historical version';modal.prepend(el)}}
 function confirmQuote28(i){let q=db.quotes[i];if(!q||!mayQuote28(q))return toast('ใบเสนอราคานี้ได้รับการยืนยันแล้วหรือไม่มีสิทธิ์');if(!validBuyer19(q.customer,q.buyer))return;openModal('<h2>ยืนยันใบเสนอราคา / Confirm quotation</h2><p>'+esc(q.id)+' · '+esc(q.customer)+' · '+fmt(q.amount)+'</p><div class="notice">ลูกค้ายืนยันแล้ว ระบบจะสร้างใบแจ้งหนี้หนึ่งฉบับ และล็อกใบเสนอราคา</div><label>บริษัทผู้ขาย<select id="confirmCompany28">'+opts(companies,companies.includes(q.company)?q.company:A)+'</select></label><label>ครบกำหนดชำระ<input id="confirmDue28" type="date" value="'+esc(q.due&&q.due>=todayISO()?q.due:datePlus18(q.creditDays||0))+'"></label><button class="primary" onclick="confirmInvoice28('+i+')">ยืนยันและสร้างใบแจ้งหนี้</button>')}
@@ -6162,14 +6165,50 @@ function openCreditCheckout(groups){
     summary17(groups)+zeroSaleFields(groups)+'<div class="row"><button id="confirmCreditSale" class="primary" onclick="commitSale()">'+
     t17('ยืนยันบันทึกขายเชื่อ','Post credit sale')+'</button>'+btn24(t17('กลับ','Back'),'closeModal()')+'</div>');
 }
+function quoteScheduleFields(){
+  return {
+    creditDays:quoteDueUnspecified?null:quoteCreditDays,
+    due:quoteDueUnspecified?'':datePlus18(quoteCreditDays),
+    deliveryDate:quoteDeliveryDate
+  };
+}
+function validQuoteSchedule(){
+  const delivery=document.getElementById('quoteDeliveryDate');
+  return (quoteDueUnspecified||validCreditDays(quoteCreditDays))&&
+    (!delivery||delivery.disabled||Boolean(quoteDeliveryDate));
+}
+function toggleQuoteDueUnspecified(checked){
+  quoteDueUnspecified=checked;
+  for(const id of ['quoteCreditDays','quoteCreditDue'])document.getElementById(id).disabled=checked;
+}
+function toggleQuoteDeliveryUnspecified(checked){
+  const input=document.getElementById('quoteDeliveryDate');
+  input.disabled=checked;
+  quoteDeliveryDate=checked?'':input.value;
+}
+function quoteScheduleEditor(){
+  return '<div class="row"><label><input type="checkbox" id="quoteDueUnspecified" '+
+    (quoteDueUnspecified?'checked ':'')+'onchange="toggleQuoteDueUnspecified(this.checked)">'+
+    t17('ไม่ระบุวันครบกำหนดชำระ','No payment due date')+'</label></div>'+
+    creditTermFields('quote',quoteCreditDays)+
+    '<div class="row"><label><input type="checkbox" id="quoteDeliveryUnspecified" '+
+    (!quoteDeliveryDate?'checked ':'')+'onchange="toggleQuoteDeliveryUnspecified(this.checked)">'+
+    t17('ไม่ระบุวันจัดส่งสินค้า','No delivery date')+'</label>'+
+    '<label>'+t17('วันจัดส่งสินค้า','Delivery date')+
+    '<input type="date" id="quoteDeliveryDate" required value="'+esc(quoteDeliveryDate)+
+    '" onchange="quoteDeliveryDate=this.value"></label></div>';
+}
 const quoteEditorBeforeTerms=quoteEditor;
 quoteEditor=function(){
   quoteEditorBeforeTerms();
   if(editDocument28?.type==='invoice')return;
   const heading=modal.querySelector('h2');
-  heading?.insertAdjacentHTML('afterend','<div class="panel"><label>BU'+
+  if(!heading)return;
+  heading.insertAdjacentHTML('afterend','<div class="panel"><label>BU'+
     '<select id="quoteBU" required onchange="quoteBU=this.value">'+businessUnitOptions(quoteBU)+'</select></label>'+
-    creditTermFields('quote',quoteCreditDays)+'</div>');
+    quoteScheduleEditor()+'</div>');
+  toggleQuoteDueUnspecified(quoteDueUnspecified);
+  toggleQuoteDeliveryUnspecified(!quoteDeliveryDate);
   translate16(modal);
 };
 
