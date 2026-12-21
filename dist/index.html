@@ -4338,7 +4338,7 @@ function finishStockCount(index,post){
 /* Unified revenue report */
 let revenueFrom='',revenueTo='',revenueSeller='All';
 const mayViewRevenue=()=>['dashboard','reports','income'].some(allowed);
-function revenueEntries(){
+function revenueEntries(companyFilter=reportCompany){
   const entries=[];
   const add=(d,kind,day,gross,base,vat,cost,currency)=>entries.push({
     id:d.id,sourceSale:d.sourceSale,reason:d.reportReason||'',kind,day,at:stamp18(d),gross,base,vat,cost,currency,company:d.company||'—',
@@ -4374,7 +4374,7 @@ function revenueEntries(){
     add(receipt,'รายรับอื่น',receipt.isoDate||isoDay18(receipt),money17(receipt.amount||0),null,null,null,receipt.currency||'THB');
   }
   return entries.filter(d=>(!revenueFrom||d.day&&d.day>=revenueFrom)&&(!revenueTo||d.day&&d.day<=revenueTo)&&
-    (reportBranch==='All'||d.branch===reportBranch)&&(reportCompany==='All'||d.company===reportCompany)&&
+    (reportBranch==='All'||d.branch===reportBranch)&&(companyFilter==='All'||d.company===companyFilter)&&
     (reportCenter==='All'||d.center===reportCenter)&&(revenueSeller==='All'||d.seller===revenueSeller)).sort((a,b)=>(b.day||'').localeCompare(a.day||''));
 }
 const revenueHeaders=['วันที่','เอกสาร','ประเภท','บริษัท / สาขา','Cost Center','พนักงานขาย','ช่องทางชำระ','สกุลเงิน','ยอดตามเอกสาร','ก่อน VAT','VAT','ต้นทุน','กำไรขั้นต้น'];
@@ -4555,9 +4555,9 @@ function purchaseReportDate(record){
   const day=record.isoDate||[Number(y)>2400?Number(y)-543:y,pad(m),pad(d)].join('-');
   return {day,at:h?day+'T'+pad(h)+':'+minute+':'+(second||'00')+'+07:00':''};
 }
-function purchaseExcelEntries(){
+function purchaseExcelEntries(companyFilter=reportCompany){
   if(!canExportPurchases())return [];
-  const inScope=record=>scope24(record)&&(reportCompany==='All'||record.company===reportCompany)&&
+  const inScope=record=>scope24(record)&&(companyFilter==='All'||record.company===companyFilter)&&
     (reportBranch==='All'||record.branch===reportBranch);
   const rows=(records,kind,normalize)=>records.flatMap((record,index)=>{
     if(!inScope(record))return [];
@@ -4586,10 +4586,13 @@ function openRevenueExcel(){
       '<option value="sales">'+t17('ขายและรายได้','Sales and revenue')+'</option>'+
       '<option value="purchases">'+t17('ซื้อและรับเข้า','Purchases and receipts')+'</option>'+
       '<option value="both">'+t17('ทั้งขาย ซื้อ และรับเข้า','Sales, purchases and receipts')+'</option></select></label>':'')+
+    '<label>'+t17('บริษัท','Company')+'<select id="excelCompany" onchange="refreshRevenueExcel()">'+
+      '<option value="All" '+(reportCompany==='All'?'selected':'')+'>'+t17('ทุกบริษัท','All companies')+'</option>'+
+      opts(companies,reportCompany)+'</select></label>'+
     '<label>'+t17('ตั้งแต่ (เวลาไทย)','From (Thailand time)')+'<input type="datetime-local" id="excelStart" oninput="refreshRevenueExcel()"></label>'+
     '<label>'+t17('ถึง (เวลาไทย)','Through (Thailand time)')+'<input type="datetime-local" id="excelEnd" oninput="refreshRevenueExcel()"></label></div>'+
-    '<p class="muted">'+t17('ใช้ตัวกรองจากหน้ารายงานร่วมด้วย เลือกหนึ่งบิล หลายรายการ หรือส่งออกทั้งช่วงเวลา เมื่อระบุเวลา ระบบจะแสดงเฉพาะรายการที่บันทึกเวลาไว้',
-      'The report filters also apply. Select one bill, several entries, or export the full period. Time filtering includes entries with a recorded time.')+'</p>'+
+    '<p class="muted">'+t17('เลือกบริษัทและรายการที่ต้องการส่งออก ตัวกรองอื่นจากหน้ารายงานยังมีผล เมื่อระบุเวลา ระบบจะแสดงเฉพาะรายการที่บันทึกเวลาไว้',
+      'Select the company and entries to export. Other report filters still apply. Time filtering includes entries with a recorded time.')+'</p>'+
     '<p class="muted">'+t17('ข้อมูลซื้อและรับเข้าใช้ตัวกรองบริษัท สาขา และช่วงเวลา โดยแยกใบสั่งซื้อกับยอดรับจริงคนละประเภท',
       'Purchases and receipts use the company, branch and date filters. Ordered and received amounts are separate.')+'</p>'+
     '<div id="excelEntries"></div><div class="row">'+
@@ -4602,8 +4605,8 @@ function revenueExcelEntries(){
   if(start&&end&&start>end)return null;
   const min=start?Date.parse(start+'+07:00'):-Infinity;
   const max=end?Date.parse(end+'+07:00')+59999:Infinity;
-  const dataset=val16('excelDataset')||'sales';
-  const entries=[...(dataset==='purchases'?[]:revenueEntries()),...(dataset==='sales'?[]:purchaseExcelEntries())];
+  const dataset=val16('excelDataset')||'sales', company=val16('excelCompany')||reportCompany;
+  const entries=[...(dataset==='purchases'?[]:revenueEntries(company)),...(dataset==='sales'?[]:purchaseExcelEntries(company))];
   return entries.filter(row=>{
     const recorded=Date.parse(row.at);
     return !start&&!end||recorded>=min&&recorded<=max;
