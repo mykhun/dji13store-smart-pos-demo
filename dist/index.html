@@ -141,6 +141,12 @@ dialog:has(.quote-editor-layout){width:min(1120px,96vw)!important;max-width:96vw
 .quote-line-net{white-space:nowrap;font-variant-numeric:tabular-nums}
 .quote-footer-totals{display:grid;gap:3px;text-align:end;align-self:center}
 .quote-footer-totals small{color:#53657d}
+
+.excel-supplier-filter{min-width:190px;align-self:end}
+.excel-supplier-filter summary{display:list-item;cursor:pointer;padding:10px 12px;min-height:44px;box-sizing:border-box;background:#fff;border:1px solid #cbd7e6;border-radius:10px}
+.excel-supplier-options{display:grid;gap:4px;margin-top:4px;max-height:11rem;overflow:auto;padding:6px;border:1px solid #dde5f1;border-radius:10px;background:white}
+.excel-supplier-options label{display:flex;align-items:center;gap:8px;margin:0;min-height:34px;padding:3px 6px}
+.excel-supplier-options input[type=checkbox]{margin:0;width:18px;height:18px;min-height:0;flex:none}
 </style><style>
 body,button,input,select,textarea,dialog,.print-doc21{font-family:"Sarabun",Tahoma,Arial,sans-serif!important}
 body{font-size:15px;line-height:1.55}
@@ -4578,6 +4584,24 @@ function purchaseExcelEntries(companyFilter=reportCompany){
       gross:null,base:null,vat:null,lines:[receipt]})),
   ].sort((a,b)=>(b.day||'').localeCompare(a.day||''));
 }
+function excelSupplierFilter(){
+  if(!canExportPurchases())return '';
+  const suppliers=new Set();
+  for(const sources of soldSerialOrigins().values()){
+    for(const source of sources)if(source.supplier)suppliers.add(source.supplier);
+  }
+  if(!suppliers.size)return '';
+  const label=t17('ผู้จำหน่ายต้นทาง','Source suppliers');
+  return '<details class="excel-supplier-filter"><summary>'+label+' · <span id="excelSupplierCount">'+
+    t17('ทั้งหมด','All')+'</span></summary><div class="excel-supplier-options">'+
+    [...suppliers].sort((a,b)=>a.localeCompare(b,lang16)).map(supplier=>
+      '<label><input type="checkbox" name="excelSupplier" value="'+esc(supplier)+
+      '" onchange="refreshRevenueExcel()"> <span>'+esc(supplier)+'</span></label>').join('')+'</div></details>';
+}
+function selectedExcelSuppliers(){
+  return new Set(canExportPurchases()?[...document.querySelectorAll('#revenueExcelForm input[name=excelSupplier]:checked')]
+    .map(input=>input.value):[]);
+}
 function openRevenueExcel(){
   if(!mayViewRevenue()||!canAction('export'))return;
   openModal('<h2>'+t17('ส่งออกรายงานเป็น Excel','Export report to Excel')+'</h2>'+
@@ -4592,13 +4616,14 @@ function openRevenueExcel(){
     '<label>'+t17('ตั้งแต่ (เวลาไทย)','From (Thailand time)')+'<input type="datetime-local" id="excelStart" oninput="refreshRevenueExcel()"></label>'+
     '<label>'+t17('ถึง (เวลาไทย)','Through (Thailand time)')+'<input type="datetime-local" id="excelEnd" oninput="refreshRevenueExcel()"></label>'+
     '<label>SN / IMEI<input type="search" id="excelSerial" placeholder="'+
-      t17('ค้นหาบิลที่ขายหมายเลขนี้','Find bills by sold serial')+'" oninput="refreshRevenueExcel()"></label></div>'+
+      t17('ค้นหาบิลที่ขายหมายเลขนี้','Find bills by sold serial')+'" oninput="refreshRevenueExcel()"></label>'+
+    excelSupplierFilter()+'</div>'+
     '<p class="muted">'+t17('เลือกบริษัทและรายการที่ต้องการส่งออก ตัวกรองอื่นจากหน้ารายงานยังมีผล เมื่อระบุเวลา ระบบจะแสดงเฉพาะรายการที่บันทึกเวลาไว้',
       'Select the company and entries to export. Other report filters still apply. Time filtering includes entries with a recorded time.')+'</p>'+
     '<p class="muted">'+t17('ข้อมูลซื้อและรับเข้าใช้ตัวกรองบริษัท สาขา และช่วงเวลา โดยแยกใบสั่งซื้อกับยอดรับจริงคนละประเภท',
       'Purchases and receipts use the company, branch and date filters. Ordered and received amounts are separate.')+'</p>'+
-    '<p class="muted">'+t17('เมื่อกรอก SN / IMEI จะแสดงเฉพาะบิลขายที่ตรงกับหมายเลข ผู้จำหน่ายอ้างอิงจากประวัติรับเข้าในชีต SN ที่ขาย',
-      'Serial search shows matching sales bills only. Suppliers are traced from receipts in the Sold serials sheet.')+'</p>'+
+    '<p class="muted">'+t17('เมื่อระบุ SN / IMEI หรือเลือกผู้จำหน่าย ระบบจะแสดงเฉพาะบิลขายที่ตรงกับตัวกรอง ดูต้นทางจากประวัติรับเข้าในชีต SN ที่ขาย',
+      'A serial or supplier filter shows matching sales bills only. See receipt sources in the Sold serials sheet.')+'</p>'+
     '<div id="excelEntries"></div><div class="row">'+
     '<button type="submit" class="primary" value="selected">'+t17('ส่งออกรายการที่เลือก','Export selected')+'</button>'+
     '<button type="submit" class="secondary" value="all">'+t17('ส่งออกทั้งหมดตามตัวกรอง','Export all filtered')+'</button></div></form>');
@@ -4610,9 +4635,11 @@ function revenueExcelEntries(){
   const min=start?Date.parse(start+'+07:00'):-Infinity;
   const max=end?Date.parse(end+'+07:00')+59999:Infinity;
   const dataset=val16('excelDataset')||'sales', company=val16('excelCompany')||reportCompany;
-  const serialQuery=excelSerialKey(val16('excelSerial'));
-  const matchingSales=serialQuery?new Set(db.sales.filter(docScope28).filter(sale=>
-    (sale.lines||[]).some(line=>excelSerials(line.soldSerials).some(serial=>excelSerialKey(serial).includes(serialQuery)))
+  const serialQuery=excelSerialKey(val16('excelSerial')),suppliers=selectedExcelSuppliers();
+  const origins=suppliers.size?soldSerialOrigins():null;
+  const matchingSales=serialQuery||suppliers.size?new Set(db.sales.filter(docScope28).filter(sale=>
+    (sale.lines||[]).some(line=>excelSerials(line.soldSerials).some(serial=>
+      serialMatchesExcelFilters(serial,sale,line,serialQuery,suppliers,origins)))
   ).map(sale=>sale.id)):null;
   const entries=matchingSales?revenueEntries(company).filter(row=>row.kind==='ขายสินค้า'&&matchingSales.has(row.id)):
     [...(dataset==='purchases'?[]:revenueEntries(company)),...(dataset==='sales'?[]:purchaseExcelEntries(company))];
@@ -4624,6 +4651,8 @@ function revenueExcelEntries(){
 function revenueExcelKey(row){return row.source||JSON.stringify([row.id,row.kind,row.day,row.company,row.branch])}
 function refreshRevenueExcel(){
   const target=document.getElementById('excelEntries');
+  const count=document.getElementById('excelSupplierCount');
+  if(count)count.textContent=selectedExcelSuppliers().size||t17('ทั้งหมด','All');
   const entries=revenueExcelEntries();
   const previous=new Set([...target.querySelectorAll('input:checked')].map(input=>input.value));
   target.innerHTML=entries?.length?table24(['',t17('วันที่','Date'),t17('เลขเอกสาร','Document'),
@@ -4689,10 +4718,17 @@ function soldSerialSource(index,serial,sale,line){
     distinct.size?t17('พบหลายใบรับเข้า กรุณาตรวจสอบ','Multiple receipts found'):
       t17('ไม่พบประวัติรับเข้า','No receipt found'),''];
 }
-function appendSoldSerialSheet(book,sales,query=''){
+function serialMatchesExcelFilters(serial,sale,line,query,suppliers,origins){
+  const key=excelSerialKey(serial);
+  if(!key||!key.includes(query))return false;
+  if(!suppliers.size)return true;
+  const [company,supplier]=soldSerialSource(origins,serial,sale,line);
+  return Boolean(company)&&suppliers.has(supplier);
+}
+function appendSoldSerialSheet(book,sales,query='',suppliers=new Set()){
   const origins=soldSerialOrigins();
   const rows=sales.flatMap(sale=>(sale.lines||[]).flatMap(line=>excelSerials(line.soldSerials)
-    .filter(serial=>excelSerialKey(serial)&&excelSerialKey(serial).includes(query)).map(serial=>[
+    .filter(serial=>serialMatchesExcelFilters(serial,sale,line,query,suppliers,origins)).map(serial=>[
       String(serial).trim(),line.company||sale.company||'',sale.id,time18(sale),
       line.branch||sale.branch||'',line.sku||'',line.name||'',...soldSerialSource(origins,serial,sale,line)
     ])));
@@ -4762,7 +4798,7 @@ function saveRevenueExcel(event){
   const saleIds=new Set(financial.filter(d=>d.kind==='ขายสินค้า').map(d=>d.id));
   const selectedSales=[...salesById.values()].filter(sale=>saleIds.has(sale.id));
   appendSaleItemSheet(book,selectedSales);
-  appendSoldSerialSheet(book,selectedSales,excelSerialKey(val16('excelSerial')));
+  appendSoldSerialSheet(book,selectedSales,excelSerialKey(val16('excelSerial')),selectedExcelSuppliers());
   if(financial.length)appendRevenueAccountingSheets(book,financial,salesById,selectedSales);
   if(purchases.length){
     addSheet(t17('เอกสารซื้อและรับเข้า','Purchase documents'),
