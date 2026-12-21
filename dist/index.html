@@ -4590,11 +4590,15 @@ function openRevenueExcel(){
       '<option value="All" '+(reportCompany==='All'?'selected':'')+'>'+t17('ทุกบริษัท','All companies')+'</option>'+
       opts(companies,reportCompany)+'</select></label>'+
     '<label>'+t17('ตั้งแต่ (เวลาไทย)','From (Thailand time)')+'<input type="datetime-local" id="excelStart" oninput="refreshRevenueExcel()"></label>'+
-    '<label>'+t17('ถึง (เวลาไทย)','Through (Thailand time)')+'<input type="datetime-local" id="excelEnd" oninput="refreshRevenueExcel()"></label></div>'+
+    '<label>'+t17('ถึง (เวลาไทย)','Through (Thailand time)')+'<input type="datetime-local" id="excelEnd" oninput="refreshRevenueExcel()"></label>'+
+    '<label>SN / IMEI<input type="search" id="excelSerial" placeholder="'+
+      t17('ค้นหาบิลที่ขายหมายเลขนี้','Find bills by sold serial')+'" oninput="refreshRevenueExcel()"></label></div>'+
     '<p class="muted">'+t17('เลือกบริษัทและรายการที่ต้องการส่งออก ตัวกรองอื่นจากหน้ารายงานยังมีผล เมื่อระบุเวลา ระบบจะแสดงเฉพาะรายการที่บันทึกเวลาไว้',
       'Select the company and entries to export. Other report filters still apply. Time filtering includes entries with a recorded time.')+'</p>'+
     '<p class="muted">'+t17('ข้อมูลซื้อและรับเข้าใช้ตัวกรองบริษัท สาขา และช่วงเวลา โดยแยกใบสั่งซื้อกับยอดรับจริงคนละประเภท',
       'Purchases and receipts use the company, branch and date filters. Ordered and received amounts are separate.')+'</p>'+
+    '<p class="muted">'+t17('เมื่อกรอก SN / IMEI จะแสดงเฉพาะบิลขายที่ตรงกับหมายเลข ผู้จำหน่ายอ้างอิงจากประวัติรับเข้าในชีต SN ที่ขาย',
+      'Serial search shows matching sales bills only. Suppliers are traced from receipts in the Sold serials sheet.')+'</p>'+
     '<div id="excelEntries"></div><div class="row">'+
     '<button type="submit" class="primary" value="selected">'+t17('ส่งออกรายการที่เลือก','Export selected')+'</button>'+
     '<button type="submit" class="secondary" value="all">'+t17('ส่งออกทั้งหมดตามตัวกรอง','Export all filtered')+'</button></div></form>');
@@ -4606,7 +4610,12 @@ function revenueExcelEntries(){
   const min=start?Date.parse(start+'+07:00'):-Infinity;
   const max=end?Date.parse(end+'+07:00')+59999:Infinity;
   const dataset=val16('excelDataset')||'sales', company=val16('excelCompany')||reportCompany;
-  const entries=[...(dataset==='purchases'?[]:revenueEntries(company)),...(dataset==='sales'?[]:purchaseExcelEntries(company))];
+  const serialQuery=excelSerialKey(val16('excelSerial'));
+  const matchingSales=serialQuery?new Set(db.sales.filter(docScope28).filter(sale=>
+    (sale.lines||[]).some(line=>excelSerials(line.soldSerials).some(serial=>excelSerialKey(serial).includes(serialQuery)))
+  ).map(sale=>sale.id)):null;
+  const entries=matchingSales?revenueEntries(company).filter(row=>row.kind==='ขายสินค้า'&&matchingSales.has(row.id)):
+    [...(dataset==='purchases'?[]:revenueEntries(company)),...(dataset==='sales'?[]:purchaseExcelEntries(company))];
   return entries.filter(row=>{
     const recorded=Date.parse(row.at);
     return !start&&!end||recorded>=min&&recorded<=max;
@@ -4641,17 +4650,58 @@ function appendSaleItemSheet(book,sales,includeEmpty=false){
       t17('บริษัทที่ขาย','Selling company'),'สาขา','ลูกค้า','ประเภทรายการ','หมายเหตุ'],
     rows,[31,18,34,30,12,23,18,16,13,18,20,30,16,32]);
 }
-function appendSoldSerialSheet(book,sales){
-  const rows=sales.flatMap(sale=>(sale.lines||[]).flatMap(line=>(line.soldSerials||[])
-    .filter(serial=>serial!=null&&String(serial).trim()!=='').map(serial=>[
-      String(serial),line.company||sale.company||'',sale.id,time18(sale),
-      line.branch||sale.branch||'',line.sku||'',line.name||''
+function excelSerialKey(value){return String(value??'').toLowerCase().replace(/[\s-]/g,'')}
+function excelSerials(value){return Array.isArray(value)?value:String(value??'').split(/[,;\n]/)}
+function soldSerialOrigins(){
+  const index=new Map();
+  if(!canExportPurchases())return index;
+  const add=(serials,source)=>{
+    for(const serial of excelSerials(serials)){
+      const key=excelSerialKey(serial);
+      if(!key)continue;
+      if(!index.has(key))index.set(key,[]);
+      index.get(key).push(source);
+    }
+  };
+  for(const receipt of goodsReceipts().filter(scope24)){
+    const source={...purchaseReportDate(receipt),company:receipt.company,reference:receipt.billNumber||receipt.id,
+      supplier:receipt.supplierName||receipt.supplierCode};
+    for(const line of receipt.lines||[])add(line.serials,{...source,sku:line.sku});
+  }
+  for(const receipt of db.purchases.filter(row=>!row.goodsReceipt&&scope24(row))){
+    const vendor=db.vendors.find(v=>v.code===receipt.supplier||(v.previousCodes||[]).includes(receipt.supplier));
+    add(receipt.serials,{...purchaseReportDate(receipt),company:receipt.company,reference:receipt.reference||receipt.order,
+      supplier:vendor?.name||receipt.supplier,sku:receipt.sku});
+  }
+  return index;
+}
+function soldSerialSource(index,serial,sale,line){
+  const soldAt=stamp18(sale),soldDay=sale.isoDate||isoDay18(sale);
+  const candidates=(index.get(excelSerialKey(serial))||[]).filter(source=>
+    (!source.sku||!line.sku||normalized(source.sku)===normalized(line.sku))&&
+    (source.at&&soldAt?Date.parse(source.at)<=Date.parse(soldAt):!source.day||!soldDay||source.day<=soldDay));
+  const distinct=new Map(candidates.map(source=>[JSON.stringify([source.company,source.supplier,source.reference]),source]));
+  if(distinct.size===1){
+    const [source]=distinct.values();
+    return [source.company||'',source.supplier||t17('ไม่ระบุในใบรับเข้า','Unspecified on receipt'),source.reference||''];
+  }
+  return ['',!canExportPurchases()?t17('ไม่มีสิทธิ์ดูข้อมูลรับเข้า','No receiving access'):
+    distinct.size?t17('พบหลายใบรับเข้า กรุณาตรวจสอบ','Multiple receipts found'):
+      t17('ไม่พบประวัติรับเข้า','No receipt found'),''];
+}
+function appendSoldSerialSheet(book,sales,query=''){
+  const origins=soldSerialOrigins();
+  const rows=sales.flatMap(sale=>(sale.lines||[]).flatMap(line=>excelSerials(line.soldSerials)
+    .filter(serial=>excelSerialKey(serial)&&excelSerialKey(serial).includes(query)).map(serial=>[
+      String(serial).trim(),line.company||sale.company||'',sale.id,time18(sale),
+      line.branch||sale.branch||'',line.sku||'',line.name||'',...soldSerialSource(origins,serial,sale,line)
     ])));
   if(!rows.length)return;
   appendExcelSheet(book,t17('SN ที่ขาย','Sold serials'),[
     'SN / IMEI',t17('บริษัทที่ขาย','Selling company'),t17('เลขบิล','Bill number'),
-    t17('วันและเวลา (ไทย)','Date and time (Thailand)'),t17('สาขา','Branch'),'SKU',t17('ชื่อสินค้า','Product name')
-  ],rows,[28,20,31,26,20,20,36]);
+    t17('วันและเวลา (ไทย)','Date and time (Thailand)'),t17('สาขา','Branch'),'SKU',t17('ชื่อสินค้า','Product name'),
+    t17('บริษัทที่รับเข้า','Receiving company'),t17('ผู้จำหน่ายต้นทาง','Source supplier'),t17('เลขอ้างอิงรับเข้า','Receipt reference')
+  ],rows,[28,20,31,26,20,20,36,23,38,27]);
 }
 function canDownloadBillExcel(sale){
   return canPrintSale(sale)&&!sale.voided&&allowed('export');
@@ -4712,7 +4762,7 @@ function saveRevenueExcel(event){
   const saleIds=new Set(financial.filter(d=>d.kind==='ขายสินค้า').map(d=>d.id));
   const selectedSales=[...salesById.values()].filter(sale=>saleIds.has(sale.id));
   appendSaleItemSheet(book,selectedSales);
-  appendSoldSerialSheet(book,selectedSales);
+  appendSoldSerialSheet(book,selectedSales,excelSerialKey(val16('excelSerial')));
   if(financial.length)appendRevenueAccountingSheets(book,financial,salesById,selectedSales);
   if(purchases.length){
     addSheet(t17('เอกสารซื้อและรับเข้า','Purchase documents'),
