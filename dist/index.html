@@ -143,6 +143,9 @@ dialog:has(.quote-editor-layout){width:min(1120px,96vw)!important;max-width:96vw
 .quote-footer-totals small{color:#53657d}
 
 .excel-supplier-filter{min-width:190px;align-self:end}
+#revenueExcelForm .excel-filter-notes{display:grid;gap:3px;margin:8px 0 12px;line-height:1.4}
+#revenueExcelForm .excel-filter-notes p{margin:0;padding:0}
+.excel-supplier-options small{display:block;padding:4px 6px;color:#52647d}
 .excel-supplier-filter summary{display:list-item;cursor:pointer;padding:10px 12px;min-height:44px;box-sizing:border-box;background:#fff;border:1px solid #cbd7e6;border-radius:10px}
 .excel-supplier-options{display:grid;gap:4px;margin-top:4px;max-height:11rem;overflow:auto;padding:6px;border:1px solid #dde5f1;border-radius:10px;background:white}
 .excel-supplier-options label{display:flex;align-items:center;gap:8px;margin:0;min-height:34px;padding:3px 6px}
@@ -4585,18 +4588,20 @@ function purchaseExcelEntries(companyFilter=reportCompany){
   ].sort((a,b)=>(b.day||'').localeCompare(a.day||''));
 }
 function excelSupplierFilter(){
-  if(!canExportPurchases())return '';
-  const suppliers=new Set();
+  const allowed=canExportPurchases(), suppliers=new Set();
   for(const sources of soldSerialOrigins().values()){
     for(const source of sources)if(source.supplier)suppliers.add(source.supplier);
   }
-  if(!suppliers.size)return '';
   const label=t17('ผู้จำหน่ายต้นทาง','Source suppliers');
-  return '<details class="excel-supplier-filter"><summary>'+label+' · <span id="excelSupplierCount">'+
-    t17('ทั้งหมด','All')+'</span></summary><div class="excel-supplier-options">'+
-    [...suppliers].sort((a,b)=>a.localeCompare(b,lang16)).map(supplier=>
-      '<label><input type="checkbox" name="excelSupplier" value="'+esc(supplier)+
-      '" onchange="refreshRevenueExcel()"> <span>'+esc(supplier)+'</span></label>').join('')+'</div></details>';
+  const empty=allowed?t17('ยังไม่พบผู้จำหน่ายในใบรับเข้าที่มี SN / IMEI','No suppliers found on receipts with SN / IMEI'):
+    t17('ต้องมีสิทธิ์ดูข้อมูลรับเข้า','Receiving access required');
+  const options=[...suppliers].sort((a,b)=>a.localeCompare(b,lang16)).map(supplier=>
+    '<label><input type="checkbox" name="excelSupplier" value="'+esc(supplier)+
+    '" onchange="refreshRevenueExcel()"> <span>'+esc(supplier)+'</span></label>').join('');
+  return '<details class="excel-supplier-filter"><summary>'+label+' · '+
+    (options?'<span id="excelSupplierCount">'+t17('ทั้งหมด','All')+'</span>':
+      '<span>'+ (allowed?t17('ไม่มีรายการ','No options'):t17('จำกัดสิทธิ์','Restricted'))+'</span>')+
+    '</summary><div class="excel-supplier-options">'+(options||'<small>'+esc(empty)+'</small>')+'</div></details>';
 }
 function selectedExcelSuppliers(){
   return new Set(canExportPurchases()?[...document.querySelectorAll('#revenueExcelForm input[name=excelSupplier]:checked')]
@@ -4618,12 +4623,10 @@ function openRevenueExcel(){
     '<label>SN / IMEI<input type="search" id="excelSerial" placeholder="'+
       t17('ค้นหาบิลที่ขายหมายเลขนี้','Find bills by sold serial')+'" oninput="refreshRevenueExcel()"></label>'+
     excelSupplierFilter()+'</div>'+
-    '<p class="muted">'+t17('เลือกบริษัทและรายการที่ต้องการส่งออก ตัวกรองอื่นจากหน้ารายงานยังมีผล เมื่อระบุเวลา ระบบจะแสดงเฉพาะรายการที่บันทึกเวลาไว้',
-      'Select the company and entries to export. Other report filters still apply. Time filtering includes entries with a recorded time.')+'</p>'+
-    '<p class="muted">'+t17('ข้อมูลซื้อและรับเข้าใช้ตัวกรองบริษัท สาขา และช่วงเวลา โดยแยกใบสั่งซื้อกับยอดรับจริงคนละประเภท',
-      'Purchases and receipts use the company, branch and date filters. Ordered and received amounts are separate.')+'</p>'+
-    '<p class="muted">'+t17('เมื่อระบุ SN / IMEI หรือเลือกผู้จำหน่าย ระบบจะแสดงเฉพาะบิลขายที่ตรงกับตัวกรอง ดูต้นทางจากประวัติรับเข้าในชีต SN ที่ขาย',
-      'A serial or supplier filter shows matching sales bills only. See receipt sources in the Sold serials sheet.')+'</p>'+
+    '<div class="excel-filter-notes muted"><p>'+t17('ใช้ตัวกรองสาขาและช่วงวันที่จากหน้ารายงานร่วมด้วย เมื่อระบุเวลา จะแสดงเฉพาะรายการที่มีเวลาบันทึก',
+      'Report branch and date filters still apply. Time filters include only entries with a recorded time.')+'</p>'+
+    '<p>'+t17('SN / IMEI และผู้จำหน่ายต้นทางใช้กรองบิลขาย ดูข้อมูลรับเข้าในชีต SN ที่ขาย',
+      'SN / IMEI and source suppliers filter sales bills. See receipt details in the Sold serials sheet.')+'</p></div>'+
     '<div id="excelEntries"></div><div class="row">'+
     '<button type="submit" class="primary" value="selected">'+t17('ส่งออกรายการที่เลือก','Export selected')+'</button>'+
     '<button type="submit" class="secondary" value="all">'+t17('ส่งออกทั้งหมดตามตัวกรอง','Export all filtered')+'</button></div></form>');
