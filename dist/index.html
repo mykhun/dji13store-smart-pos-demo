@@ -91,6 +91,47 @@
 .sku-create-fields label[hidden],#flexSettings[hidden]{display:none}
 @media(max-width:600px){.sku-create-fields{grid-template-columns:minmax(0,1fr)}}
 .doc-signname{min-height:1.4em;margin-bottom:2px}.doc-signline img{width:auto;height:auto;max-height:100%!important;object-fit:contain}
+
+dialog:has(.quote-editor-layout){width:min(1120px,96vw)!important;max-width:96vw!important}
+.quote-editor-layout{display:grid;gap:14px;color:#24354d}
+.quote-editor-layout h2,.quote-editor-layout h3{margin:0}
+.quote-editor-layout h3{font-size:1.06em;font-weight:700}
+.quote-editor-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.quote-editor-layout section.quote-editor-card{width:100%;max-width:none;margin:0;min-width:0;display:grid;align-content:start;gap:13px;padding:16px;border:1px solid #dde5f1;border-radius:15px;background:#f8faff}
+.quote-editor-layout section.quote-editor-items{background:#faf8ff;border-color:#e4daf7}
+.quote-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quote-buyer-grid label:nth-child(2){grid-row:2;grid-column:1/-1}
+.quote-editor-layout label{min-width:0;margin:0;display:grid;gap:5px}
+.quote-editor-layout label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:28px}
+.quote-editor-layout input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;accent-color:#6844b7}
+.quote-editor-layout :is(input:not([type=checkbox]),select,textarea){width:100%;min-width:0;max-width:none;min-height:44px;box-sizing:border-box}
+.quote-editor-layout :is(input,select):disabled{opacity:.65;background:#eaf0f7}
+.quote-editor-schedule{display:grid;gap:8px}
+.quote-editor-schedule .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+.quote-editor-schedule .row:first-child{display:block}
+.quote-editor-schedule .row:last-child{padding-top:6px;border-top:1px solid #dde5f1}
+.quote-customer-picker .panel{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px;align-items:end;margin:0!important;padding:8px!important;box-shadow:none;border-radius:10px}
+.quote-item-picker{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 75px auto;gap:10px;align-items:end}
+.quote-item-picker button,.quote-editor-footer button{min-height:44px}
+.quote-item-table{border:1px solid #e0e4ee;border-radius:10px;background:#fff}
+.quote-item-table table{min-width:440px}
+.quote-item-table th:nth-child(2){width:104px}.quote-item-table th:nth-child(3){width:128px}
+.quote-item-table td:first-child small,.quote-item-table td:first-child strong{display:block}
+.quote-item-table .quote-empty{text-align:center;color:#65758a}
+.quote-editor-footer{position:sticky;bottom:0;z-index:2;display:grid;grid-template-columns:minmax(90px,140px) 1fr auto auto;align-items:end;gap:10px;padding:10px;background:#fff;border:1px solid #dee4f0;border-radius:12px;box-shadow:0 -4px 14px #25314b12}
+.quote-editor-footer b{align-self:center;justify-self:end;text-align:end;color:#5837a1;font-size:1.12em}
+@media(max-width:850px){
+  .quote-editor-top{grid-template-columns:minmax(0,1fr)}
+  .quote-item-picker{grid-template-columns:minmax(0,1fr) 65px auto}
+  .quote-item-picker label:first-child{grid-column:1/-1}
+}
+@media(max-width:520px){
+  .quote-editor-layout section.quote-editor-card{padding:12px}
+  .quote-customer-picker .panel{grid-template-columns:minmax(0,1fr)}
+  .quote-item-picker{grid-template-columns:minmax(0,1fr) 68px}
+  .quote-item-picker button{grid-column:1/-1}
+  .quote-editor-footer{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
 </style><style>
 body,button,input,select,textarea,dialog,.print-doc21{font-family:"Sarabun",Tahoma,Arial,sans-serif!important}
 body{font-size:15px;line-height:1.55}
@@ -1024,7 +1065,7 @@ function quoteEditor(){let html='<h2>สร้างใบเสนอราค�
 function addQuoteService(){let s=db.services[Number(document.getElementById('qservice').value)];if(!s)return;draftQuote.push({...s,qty:1,service:true});quoteEditor()}
 function quoteQty(i,v){let n=Number(v);draftQuote[i].qty=Number.isInteger(n)&&n>0?n:NaN;updateQuoteTotal()}
 function quotePrice(i,v){let n=Number(v);if(draftQuote[i].freePrice)draftQuote[i].price=v!==''&&Number.isFinite(n)&&n>=0?n:NaN;updateQuoteTotal()}
-function updateQuoteTotal(){document.getElementById('quoteTotal').textContent='สุทธิ '+fmt(Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-quoteDiscount))}
+function updateQuoteTotal(){document.getElementById('quoteTotal').textContent=t17('สุทธิ ','Net total ')+fmt(Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-quoteDiscount))}
 function saveFlexibleQuote(){if(!draftQuote.length||draftQuote.some(l=>!l.name.trim()||!Number.isInteger(l.qty)||l.qty<1||!Number.isFinite(l.price)||l.price<0))return toast('ตรวจสอบรายละเอียด');let q={id:'QT-'+Date.now(),date:date(),customer:quoteCustomer||'Walk-in',lines:draftQuote.map(l=>({...l})),amount:Math.max(0,sum(draftQuote.map(l=>l.qty*l.price))-quoteDiscount),branch,center:quoteBU,...quoteScheduleFields()};db.quotes.push(q);save();closeModal();showDoc(q,'quote')}
 quote=quoteEditorStart;
 const posFlexiblePrevious=pos;pos=function(){return posFlexiblePrevious().replace(/<button class="secondary w" style="margin-top:8px" [^>]*onclick="quote\(\)">/,'<button class="secondary w" style="margin-top:8px" onclick="quote()">')};
@@ -6208,15 +6249,66 @@ function quoteScheduleEditor(){
 }
 const quoteEditorBeforeTerms=quoteEditor;
 quoteEditor=function(){
-  quoteEditorBeforeTerms();
-  if(editDocument28?.type==='invoice')return;
-  const heading=modal.querySelector('h2');
-  if(!heading)return;
-  heading.insertAdjacentHTML('afterend','<div class="panel"><label>BU'+
-    '<select id="quoteBU" required onchange="quoteBU=this.value">'+businessUnitOptions(quoteBU)+'</select></label>'+
-    quoteScheduleEditor()+'</div>');
+  if(editDocument28?.type==='invoice')return quoteEditorBeforeTerms();
+  if(!canAction('quote'))return;
+  const revision=editDocument28;
+  const record=revision?db.quotes[revision.i]:null;
+  const label=(th,en,control)=>'<label>'+esc(t17(th,en))+control+'</label>';
+  const title=record?t17('แก้ไขใบเสนอราคา','Edit quotation')+' · '+record.id:t17('สร้างใบเสนอราคา','New quotation');
+  const total=Math.max(0,sum(draftQuote.map(line=>line.qty*line.price))-quoteDiscount);
+  const rows=draftQuote.map((line,i)=>'<tr><td><small>'+esc(line.sku||'')+'</small>'+
+    (line.freeText?'<input aria-label="'+t17('รายละเอียดสินค้า','Item description')+'" value="'+esc(line.name)+
+      '" oninput="draftQuote['+i+'].name=this.value">':'<strong>'+esc(line.name)+'</strong>')+
+    '</td><td><input aria-label="'+t17('จำนวน','Quantity')+'" type="number" min="1" step="1" value="'+
+    (Number.isFinite(line.qty)?line.qty:'')+'" oninput="quoteQty('+i+',this.value)"></td><td>'+
+    (line.freePrice?'<input aria-label="'+t17('ราคาต่อหน่วย','Unit price')+'" type="number" min="0" step=".01" value="'+
+      (Number.isFinite(line.price)?line.price:'')+'" oninput="quotePrice('+i+',this.value)">':esc(fmt(line.price)))+'</td><td><button type="button" class="danger" onclick="draftQuote.splice('+i+
+    ',1);quoteEditor()">'+t17('ลบ','Remove')+'</button></td></tr>').join('');
+  const html='<div class="quote-editor-layout"><h2>'+esc(title)+'</h2>'+
+    '<div class="quote-editor-top"><section class="quote-editor-card"><h3>'+t17('ข้อมูลเอกสาร','Quotation details')+'</h3>'+
+    '<div class="quote-field-grid">'+
+    label('บริษัทผู้ออกใบเสนอราคา','Issuing company','<select onchange="quoteCompany16=this.value">'+
+      opts(['DJI13STORE',...companies],quoteCompany16)+'</select>')+
+    label('BU','BU','<select id="quoteBU" required onchange="quoteBU=this.value">'+businessUnitOptions(quoteBU)+'</select>')+
+    label('ยืนราคา (วัน)','Validity (days)','<input type="number" min="1" max="365" value="'+quoteDays18+
+      '" onchange="quoteDays18=Math.max(1,Math.min(365,Number(this.value)||7));this.value=quoteDays18">')+
+    '</div><div class="quote-editor-schedule">'+quoteScheduleEditor()+'</div></section>'+
+    '<section class="quote-editor-card"><h3>'+t17('ข้อมูลลูกค้า','Customer details')+'</h3>'+
+    '<div class="quote-customer-picker">'+customerPicker30('quote')+'</div><div class="quote-field-grid quote-buyer-grid">'+
+    label('ชื่อลูกค้า / ชื่อบริษัท *','Customer / Company name *','<input value="'+esc(quoteCustomer)+
+      '" oninput="quoteCustomer=this.value">')+buyerInputs19('quoteBuyer19',quoteBuyer19)+
+    '</div></section></div>'+
+    '<section class="quote-editor-card quote-editor-items"><h3>'+t17('รายการสินค้า','Items')+'</h3>'+
+    '<div class="quote-item-picker">'+label('ค้นหาสินค้า','Search items','<input id="quoteSearch27" placeholder="'+
+      t17('SKU หรือชื่อสินค้า','SKU or product name')+'" value="'+esc(quoteSearch22)+
+      '" oninput="quoteSearch22=this.value;quoteSKUOptions22()">')+
+    label('SKU','SKU','<select id="quoteProduct22"></select>')+
+    label('จำนวน','Qty','<input id="quoteQty22" type="number" min="1" step="1" value="1">')+
+    '<button type="button" class="primary" onclick="addQuoteProduct22()">+ '+t17('เพิ่มรายการ','Add line')+'</button></div>'+
+    '<div class="scroll quote-item-table"><table><thead><tr><th>'+t17('รายละเอียด','Description')+'</th><th>'+
+    t17('จำนวน','Qty')+'</th><th>'+t17('ราคาต่อหน่วย','Unit price')+'</th><th aria-label="'+t17('คำสั่ง','Actions')+
+    '"></th></tr></thead><tbody>'+
+    (rows||'<tr><td colspan="4" class="quote-empty">'+t17('ยังไม่มีรายการสินค้า','No items yet')+'</td></tr>')+
+    '</tbody></table></div></section>'+
+    '<section class="quote-editor-card"><h3>'+t17('เงื่อนไขใบเสนอราคา','Quotation terms')+'</h3>'+
+    '<textarea aria-label="'+t17('เงื่อนไขใบเสนอราคา','Quotation terms')+'" rows="3" oninput="quoteTerms18=this.value">'+
+    esc(quoteTerms18)+'</textarea>'+
+    (revision?label('เหตุผลการแก้ไข *','Revision reason *','<input id="revisionReason28" value="'+
+      esc(revision.reason||'')+'" oninput="editDocument28.reason=this.value">'):'')+'</section>'+
+    '<div class="quote-editor-footer">'+label('ส่วนลด','Discount','<input type="number" min="0" value="'+quoteDiscount+
+      '" oninput="quoteDiscount=Math.max(0,Number(this.value)||0);updateQuoteTotal()">')+
+    '<b id="quoteTotal">'+t17('สุทธิ ','Net total ')+esc(fmt(total))+'</b>'+
+    '<button type="button" class="secondary" onclick="closeModal()">'+t17('ยกเลิก','Cancel')+'</button>'+
+    '<button type="button" class="primary" onclick="saveFlexibleQuote()">'+
+      (revision?t17('บันทึกการแก้ไข','Save changes'):t17('บันทึกใบเสนอราคา','Save quotation'))+'</button></div></div>';
+
+  if(modal.open&&modal.querySelector('.quote-editor-layout')){
+    modal.querySelector('.quote-editor-layout').outerHTML=html;
+  }else openModal(html);
+  if(!modal.querySelector('.quote-editor-layout'))return;
   toggleQuoteDueUnspecified(quoteDueUnspecified);
   toggleQuoteDeliveryUnspecified(!quoteDeliveryDate);
+  quoteSKUOptions22();
   translate16(modal);
 };
 
