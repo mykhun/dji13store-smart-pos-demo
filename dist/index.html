@@ -150,6 +150,10 @@ dialog:has(.quote-editor-layout){width:min(1120px,96vw)!important;max-width:96vw
 .excel-supplier-options{display:grid;gap:4px;margin-top:4px;max-height:11rem;overflow:auto;padding:6px;border:1px solid #dde5f1;border-radius:10px;background:white}
 .excel-supplier-options label{display:flex;align-items:center;gap:8px;margin:0;min-height:34px;padding:3px 6px}
 .excel-supplier-options input[type=checkbox]{margin:0;width:18px;height:18px;min-height:0;flex:none}
+.excel-sku-choices{max-height:9rem;overflow:auto}
+.excel-supplier-options:has(#excelSkuChoices){max-height:17rem}
+.excel-supplier-options label:has(#excelSkuSearch){display:grid}
+#excelSkuSearch{width:100%;min-width:0}
 </style><style>
 body,button,input,select,textarea,dialog,.print-doc21{font-family:"Sarabun",Tahoma,Arial,sans-serif!important}
 body{font-size:15px;line-height:1.55}
@@ -4607,8 +4611,45 @@ function selectedExcelSuppliers(){
   return new Set(canExportPurchases()?[...document.querySelectorAll('#revenueExcelForm input[name=excelSupplier]:checked')]
     .map(input=>input.value):[]);
 }
+let excelSkuChoices=[],excelSelectedSkus=new Set();
+function prepareExcelSkuChoices(){
+  const items=new Map();
+  const add=line=>{
+    const sku=String(line.sku??'').trim();
+    if(sku)items.set(normalized(sku),{sku,name:String(line.name||items.get(normalized(sku))?.name||'')});
+  };
+  db.stock.filter(scope24).forEach(add);
+  db.sales.filter(docScope28).forEach(sale=>(sale.lines||[]).forEach(add));
+  if(canExportPurchases())purchaseExcelEntries('All').forEach(doc=>doc.lines.forEach(add));
+  excelSkuChoices=[...items.values()].sort((a,b)=>a.sku.localeCompare(b.sku));
+  excelSelectedSkus=new Set();
+}
+function refreshExcelSkuChoices(){
+  const target=document.getElementById('excelSkuChoices');
+  const query=normalized(val16('excelSkuSearch'));
+  const matches=excelSkuChoices.filter(({sku,name})=>normalized(sku+' '+name).includes(query));
+  target.innerHTML=matches.map(({sku,name})=>{
+    const key=normalized(sku);
+    return '<label><input type="checkbox" value="'+esc(key)+'" '+(excelSelectedSkus.has(key)?'checked ':'')+
+      'onchange="toggleExcelSku(this.value,this.checked)"><span>'+esc(sku+(name?' · '+name:''))+'</span></label>';
+  }).join('')||'<small>'+t17('ไม่พบ SKU','No matching SKUs')+'</small>';
+}
+function toggleExcelSku(sku,checked){
+  if(checked)excelSelectedSkus.add(sku);
+  else excelSelectedSkus.delete(sku);
+  refreshRevenueExcel();
+}
+function clearExcelSkus(){
+  excelSelectedSkus.clear();
+  refreshExcelSkuChoices();
+  refreshRevenueExcel();
+}
+function matchesExcelSku(line){
+  return !excelSelectedSkus.size||excelSelectedSkus.has(normalized(String(line.sku??'')));
+}
 function openRevenueExcel(){
   if(!mayViewRevenue()||!canAction('export'))return;
+  prepareExcelSkuChoices();
   openModal('<h2>'+t17('ส่งออกรายงานเป็น Excel','Export report to Excel')+'</h2>'+
     '<form id="revenueExcelForm" onsubmit="saveRevenueExcel(event)"><div class="row">'+
     (canExportPurchases()?'<label>'+t17('ประเภทข้อมูล','Data to export')+'<select id="excelDataset" onchange="refreshRevenueExcel()">'+
@@ -4622,14 +4663,20 @@ function openRevenueExcel(){
     '<label>'+t17('ถึง (เวลาไทย)','Through (Thailand time)')+'<input type="datetime-local" id="excelEnd" oninput="refreshRevenueExcel()"></label>'+
     '<label>SN / IMEI<input type="search" id="excelSerial" placeholder="'+
       t17('ค้นหาบิลที่ขายหมายเลขนี้','Find bills by sold serial')+'" oninput="refreshRevenueExcel()"></label>'+
-    excelSupplierFilter()+'</div>'+
+    excelSupplierFilter()+
+    '<details class="excel-supplier-filter"><summary>SKU · <span id="excelSkuCount"></span></summary>'+
+    '<div class="excel-supplier-options"><label>'+t17('ค้นหาชื่อสินค้าหรือ SKU','Search product name or SKU')+
+    '<input type="search" id="excelSkuSearch" oninput="refreshExcelSkuChoices()"></label>'+
+    '<button type="button" class="secondary" onclick="clearExcelSkus()">'+t17('ล้าง SKU ที่เลือก','Clear selected SKUs')+
+    '</button><div class="excel-sku-choices" id="excelSkuChoices"></div></div></details></div>'+
     '<div class="excel-filter-notes muted"><p>'+t17('ใช้ตัวกรองสาขาและช่วงวันที่จากหน้ารายงานร่วมด้วย เมื่อระบุเวลา จะแสดงเฉพาะรายการที่มีเวลาบันทึก',
       'Report branch and date filters still apply. Time filters include only entries with a recorded time.')+'</p>'+
-    '<p>'+t17('SN / IMEI และผู้จำหน่ายต้นทางใช้กรองบิลขาย ดูข้อมูลรับเข้าในชีต SN ที่ขาย',
-      'SN / IMEI and source suppliers filter sales bills. See receipt details in the Sold serials sheet.')+'</p></div>'+
+    '<p>'+t17('SN / IMEI และผู้จำหน่ายต้นทางใช้กรองบิลขาย เมื่อเลือก SKU ชีตรายการจะแสดงเฉพาะสินค้าที่เลือก ยอดเอกสารยังเป็นยอดเต็มบิล',
+      'SN / IMEI and source suppliers filter sales bills. Selecting SKUs limits line-item sheets. Document totals still cover the full bill.')+'</p></div>'+
     '<div id="excelEntries"></div><div class="row">'+
     '<button type="submit" class="primary" value="selected">'+t17('ส่งออกรายการที่เลือก','Export selected')+'</button>'+
     '<button type="submit" class="secondary" value="all">'+t17('ส่งออกทั้งหมดตามตัวกรอง','Export all filtered')+'</button></div></form>');
+  refreshExcelSkuChoices();
   refreshRevenueExcel();
 }
 function revenueExcelEntries(){
@@ -4640,12 +4687,15 @@ function revenueExcelEntries(){
   const dataset=val16('excelDataset')||'sales', company=val16('excelCompany')||reportCompany;
   const serialQuery=excelSerialKey(val16('excelSerial')),suppliers=selectedExcelSuppliers();
   const origins=suppliers.size?soldSerialOrigins():null;
-  const matchingSales=serialQuery||suppliers.size?new Set(db.sales.filter(docScope28).filter(sale=>
-    (sale.lines||[]).some(line=>excelSerials(line.soldSerials).some(serial=>
-      serialMatchesExcelFilters(serial,sale,line,serialQuery,suppliers,origins)))
+  const originFilter=Boolean(serialQuery||suppliers.size);
+  const matchingSales=originFilter||excelSelectedSkus.size?new Set(db.sales.filter(docScope28).filter(sale=>
+    (sale.lines||[]).some(line=>matchesExcelSku(line)&&(!originFilter||excelSerials(line.soldSerials).some(serial=>
+      serialMatchesExcelFilters(serial,sale,line,serialQuery,suppliers,origins))))
   ).map(sale=>sale.id)):null;
-  const entries=matchingSales?revenueEntries(company).filter(row=>row.kind==='ขายสินค้า'&&matchingSales.has(row.id)):
-    [...(dataset==='purchases'?[]:revenueEntries(company)),...(dataset==='sales'?[]:purchaseExcelEntries(company))];
+  const sales=originFilter||dataset!=='purchases'?revenueEntries(company).filter(row=>
+    !matchingSales||row.kind==='ขายสินค้า'&&matchingSales.has(row.id)):[];
+  const purchases=!originFilter&&dataset!=='sales'?purchaseExcelEntries(company).filter(doc=>doc.lines.some(matchesExcelSku)||!excelSelectedSkus.size):[];
+  const entries=[...sales,...purchases];
   return entries.filter(row=>{
     const recorded=Date.parse(row.at);
     return !start&&!end||recorded>=min&&recorded<=max;
@@ -4656,6 +4706,8 @@ function refreshRevenueExcel(){
   const target=document.getElementById('excelEntries');
   const count=document.getElementById('excelSupplierCount');
   if(count)count.textContent=selectedExcelSuppliers().size||t17('ทั้งหมด','All');
+  const skuCount=document.getElementById('excelSkuCount');
+  if(skuCount)skuCount.textContent=excelSelectedSkus.size||t17('ทั้งหมด','All');
   const entries=revenueExcelEntries();
   const previous=new Set([...target.querySelectorAll('input:checked')].map(input=>input.value));
   target.innerHTML=entries?.length?table24(['',t17('วันที่','Date'),t17('เลขเอกสาร','Document'),
@@ -4800,8 +4852,9 @@ function saveRevenueExcel(event){
     }),[26,14,31,23,28,22,22,17,11,17,17,14,17,17,32,20,24,30,48,16,17,17,28]);
   const saleIds=new Set(financial.filter(d=>d.kind==='ขายสินค้า').map(d=>d.id));
   const selectedSales=[...salesById.values()].filter(sale=>saleIds.has(sale.id));
-  appendSaleItemSheet(book,selectedSales);
-  appendSoldSerialSheet(book,selectedSales,excelSerialKey(val16('excelSerial')),selectedExcelSuppliers());
+  const selectedSkuSales=selectedSales.map(sale=>({...sale,lines:(sale.lines||[]).filter(matchesExcelSku)}));
+  appendSaleItemSheet(book,selectedSkuSales);
+  appendSoldSerialSheet(book,selectedSkuSales,excelSerialKey(val16('excelSerial')),selectedExcelSuppliers());
   if(financial.length)appendRevenueAccountingSheets(book,financial,salesById,selectedSales);
   if(purchases.length){
     addSheet(t17('เอกสารซื้อและรับเข้า','Purchase documents'),
@@ -4813,7 +4866,7 @@ function saveRevenueExcel(event){
     addSheet(t17('รายการซื้อและรับเข้า','Purchase line items'),
       ['เลขเอกสาร','เลขบิลผู้จำหน่าย / PI-PO','ประเภท','อ้างอิง PI-PO','ผู้จำหน่าย','บริษัท','สาขา','SKU','สินค้า',
         'จำนวนตามเอกสาร','จำนวนรับสะสมของ PI-PO','ราคาต่อหน่วย','ส่วนลด %','ยอดก่อน VAT','ยอดรวมรับจริง','สกุลเงิน','SN / IMEI'],
-      purchases.flatMap(d=>d.lines.map(line=>[d.document,d.id,d.kind,d.order||'',d.supplier||'',d.company,d.branch,
+      purchases.flatMap(d=>d.lines.filter(matchesExcelSku).map(line=>[d.document,d.id,d.kind,d.order||'',d.supplier||'',d.company,d.branch,
         line.sku||'',line.name||'',line.qty,d.kind==='PI / PO'?line.received??0:null,line.price??line.unitCost??null,
         line.discount??null,line.base??(d.kind==='PI / PO'?money17(line.qty*line.unitCost):null),line.total??null,d.currency,
         Array.isArray(line.serials)?line.serials.join(', '):line.serials||''])),
