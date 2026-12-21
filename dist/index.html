@@ -90,6 +90,7 @@
 .sku-create-fields input,.sku-create-fields select{width:100%;min-height:44px}
 .sku-create-fields label[hidden],#flexSettings[hidden]{display:none}
 @media(max-width:600px){.sku-create-fields{grid-template-columns:minmax(0,1fr)}}
+.doc-signname{min-height:1.4em;margin-bottom:2px}.doc-signline img{width:auto;height:auto;max-height:100%!important;object-fit:contain}
 </style><style>
 body,button,input,select,textarea,dialog,.print-doc21{font-family:"Sarabun",Tahoma,Arial,sans-serif!important}
 body{font-size:15px;line-height:1.55}
@@ -2349,7 +2350,14 @@ function bulkCommit20(){if(!canBulk20()||!bulkRows20.length||bulkRows20.some(r=>
 function docMoney21(n,d){let c=d.currency||system18.currency||'THB';return esc((Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}))}
 function docPair21(label,value){return '<div class="doc-pair"><span>'+esc(label)+'</span><strong>'+esc(value??'—')+'</strong></div>'}
 function docHeader21(d,title,sub){let s=documentSeller(d.company);return '<div class="doc-head"><div><div class="doc-brand">DJI13STORE<span>SMART POS</span></div><div class="doc-company" data-company-identity>'+esc(s?.name||'DJI13STORE')+'</div>'+(s?'<div data-company-identity>'+esc(s.address)+'</div><div>'+t17('เลขประจำตัวผู้เสียภาษี','Tax ID')+': '+esc(s.tax)+'</div><div>'+t17('โทรศัพท์','Phone')+': '+esc(s.phone)+'</div>':'')+'</div><div class="doc-heading"><div class="doc-type">'+esc(title)+'</div><div class="doc-sub">'+esc(sub||'')+'</div>'+docPair21(t17('เลขที่เอกสาร','Document no.'),d.id)+docPair21(t17('วันที่ / เวลา (ICT)','Date / time (ICT)'),time18(d))+'</div></div>'}
-function docSignature21(labels,names=[]){return '<div class="doc-signatures">'+labels.map((l,i)=>'<div><div class="doc-signline">'+esc(names[i]||'')+'</div><strong>'+esc(l)+'</strong><div>'+t17('วันที่','Date')+' __________________</div></div>').join('')+'</div>'}
+function docSignature21(labels,names=[]){
+  const hasNames=names.some(Boolean);
+  return '<div class="doc-signatures">'+labels.map((label,index)=>
+    '<div><div class="doc-signline"></div>'+
+    (hasNames?'<div class="doc-signname">'+esc(names[index]||'')+'</div>':'')+
+    '<strong>'+esc(label)+'</strong><div>'+t17('วันที่','Date')+' __________________</div></div>'
+  ).join('')+'</div>';
+}
 function paperAction(icon,label,tag,attributes){
   return '<span class="paper-action"><'+tag+' '+attributes+' aria-label="'+esc(label)+'">'+
     '<span aria-hidden="true">'+icon+'</span></'+tag+'><span class="paper-action-label" aria-hidden="true">'+
@@ -3741,7 +3749,7 @@ function readSignature28(input){let f=input.files?.[0];if(!f)return;if(!['image/
 const commitUser28=commitUser;
 commitUser=async function(e){let u=val16('uLogin').trim().toLowerCase(),sig=signatureDraft28;await commitUser28(e);if(!modal.open&&allowed('admin')){let a=accounts.find(x=>x.user===u);if(a){a.signature28=sig;saveAccounts();render()}}};
 const showDoc28=showDoc;
-showDoc=function(d,type,copy=false){showDoc28(d,type,copy);if(!d||!['quote','invoice'].includes(type))return;let doc=modal.querySelector('.print-doc21'),lines=doc?.querySelectorAll('.doc-signline');if(d.signature28&&/^data:image\/(png|jpeg|webp);base64,/.test(d.signature28)&&lines?.length){let line=lines[doc.classList.contains('paper-form')?1:0];line.innerHTML='<img src="'+esc(d.signature28)+'" alt="Signature" style="max-height:40px;max-width:150px;object-fit:contain;display:block;margin:auto">'+esc(d.seller||'')}};
+showDoc=function(d,type,copy=false){showDoc28(d,type,copy);if(!d||!['quote','invoice'].includes(type))return;let doc=modal.querySelector('.print-doc21'),lines=doc?.querySelectorAll('.doc-signline');if(d.signature28&&/^data:image\/(png|jpeg|webp);base64,/.test(d.signature28)&&lines?.length){let line=lines[doc.classList.contains('paper-form')?1:0];line.innerHTML='<img src="'+esc(d.signature28)+'" alt="Signature" style="max-height:40px;max-width:150px;object-fit:contain;display:block;margin:auto">'}};
 
 /* Decorative colour cues only; no business-data changes. */
 const modules29={dashboard:['overview','#8eafff','ภาพรวม','Overview'],pos:['sales','#62d3b8','ขายหน้าร้าน','Point of sale'],reservations:['sales','#62d3b8','จองสินค้า','Reservations'],retailOps:['sales','#62d3b8','งานขาย','Retail operations'],stock:['inventory','#f6c570','สต็อกสินค้า','Inventory'],stockReport:['inventory','#f6c570','สต็อกสินค้า','Inventory'],purchase:['inventory','#f6c570','จัดซื้อ','Purchasing'],stockIssue26:['inventory','#f6c570','จ่ายสินค้า','Stock issue'],branchMoves:['inventory','#f6c570','โอนย้าย','Transfers'],warehouseOps:['inventory','#f6c570','คลังสินค้า','Warehouse'],transfer:['inventory','#f6c570','ระหว่างบริษัท','Intercompany'],vendors:['inventory','#f6c570','คู่ค้า','Vendors'],docs:['documents','#c4a5ff','เอกสาร','Documents'],fulfillment:['documents','#c4a5ff','ค้างส่ง','Fulfillment'],income:['finance','#7fcaff','รายได้','Revenue'],reports:['finance','#7fcaff','รายงาน','Reports'],admin:['admin','#adc0d9','ผู้ใช้งาน','Users'],settings:['admin','#adc0d9','ตั้งค่า','Settings'],controlOps:['admin','#adc0d9','ควบคุมภายใน','Internal control']};
