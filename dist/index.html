@@ -2460,10 +2460,13 @@ function bulkCommit20(){if(!canBulk20()||!bulkRows20.length||bulkRows20.some(r=>
 function docMoney21(n,d){let c=d.currency||system18.currency||'THB';return esc((Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}))}
 function docPair21(label,value){return '<div class="doc-pair"><span>'+esc(label)+'</span><strong>'+esc(value??'—')+'</strong></div>'}
 function docHeader21(d,title,sub){let s=documentSeller(d.company);return '<div class="doc-head"><div><div class="doc-brand">DJI13STORE<span>SMART POS</span></div><div class="doc-company" data-company-identity>'+esc(s?.name||'DJI13STORE')+'</div>'+(s?'<div data-company-identity>'+esc(s.address)+'</div><div>'+t17('เลขประจำตัวผู้เสียภาษี','Tax ID')+': '+esc(s.tax)+'</div><div>'+t17('โทรศัพท์','Phone')+': '+esc(s.phone)+'</div>':'')+'</div><div class="doc-heading"><div class="doc-type">'+esc(title)+'</div><div class="doc-sub">'+esc(sub||'')+'</div>'+docPair21(t17('เลขที่เอกสาร','Document no.'),d.id)+docPair21(t17('วันที่','Date'),paperIssueDate(d))+'</div></div>'}
-function docSignature21(labels,names=[]){
+function docSignature21(labels,names=[],signerSignature=''){
+  const signatureImage=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(signerSignature)?
+    '<img src="'+esc(signerSignature)+'" style="display:block;margin:auto;max-width:120px" alt="'+
+      esc(t17('ลายเซ็น','Signature'))+'">':'';
   const hasNames=names.some(Boolean);
   return '<div class="doc-signatures">'+labels.map((label,index)=>
-    '<div><div class="doc-signline"></div>'+
+    '<div><div class="doc-signline">'+(index===1?signatureImage:'')+'</div>'+
     (hasNames?'<div class="doc-signname">'+esc(names[index]||'')+'</div>':'')+
     '<strong>'+esc(label)+'</strong><div>'+t17('วันที่','Date')+' __________________</div></div>'
   ).join('')+'</div>';
@@ -2542,8 +2545,8 @@ function paperTotal(d,amount,notes,rows,terms=[]){
     rows.map(([k,v])=>docPair21(k,v)).join('')+
     '<div class="doc-grand">'+docPair21('รวมทั้งสิ้น',currency+' '+docMoney21(amount,d))+'</div></div></div>';
 }
-function paperSignatures(labels,names){
-  return docSignature21(labels,names).replace('class="doc-signatures"','class="doc-signatures paper-signatures"');
+function paperSignatures(labels,names,signerSignature){
+  return docSignature21(labels,names,signerSignature).replace('class="doc-signatures"','class="doc-signatures paper-signatures"');
 }
 function paperSerialDetails(serials=[]){
   return serials?.length?'<div class="paper-item-serials"><b>SN / IMEI</b> '+
@@ -2606,7 +2609,7 @@ function salesPaper(d,type,copy=false,renderOnly=false){
     delivery?['ผู้รับของ','ผู้ส่งของ','ผู้อนุมัติ']:quote?
       [t17('ผู้รับใบเสนอราคา','Quotation recipient'),t17('พนักงานขาย','Salesperson'),t17('ผู้มีอำนาจลงนาม','Authorized signatory')]:
       ['ผู้รับเอกสาร',invoice?'ผู้จัดทำ':'ผู้รับเงิน','ผู้มีอำนาจลงนาม'],
-    ['',receipt||taxInvoice?'':d.seller])+'</div>';
+    ['',receipt||taxInvoice?'':d.seller],quote||invoice?d.signature28:'')+'</div>';
   const classes='paper-form paper-sale';
   if(renderOnly)return '<article class="print-doc21 '+classes+'">'+paper+'</article>';
   docOpen21(paper,classes);
@@ -3922,9 +3925,6 @@ function previewSignature28(){let el=document.getElementById('signaturePreview28
 function readSignature28(input){let f=input.files?.[0];if(!f)return;if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>204800){input.value='';return toast('ไฟล์รูปไม่เกิน 200 KB')}let reader=new FileReader();reader.onload=()=>{if(input.isConnected){signatureDraft28=String(reader.result);previewSignature28()}};reader.readAsDataURL(f)}
 const commitUser28=commitUser;
 commitUser=async function(e){let u=val16('uLogin').trim().toLowerCase(),sig=signatureDraft28;await commitUser28(e);if(!modal.open&&allowed('admin')){let a=accounts.find(x=>x.user===u);if(a){a.signature28=sig;saveAccounts();render()}}};
-const showDoc28=showDoc;
-showDoc=function(d,type,copy=false){showDoc28(d,type,copy);if(!d||!['quote','invoice'].includes(type))return;let doc=modal.querySelector('.print-doc21'),lines=doc?.querySelectorAll('.doc-signline');if(d.signature28&&/^data:image\/(png|jpeg|webp);base64,/.test(d.signature28)&&lines?.length){let line=lines[doc.classList.contains('paper-form')?1:0];line.innerHTML='<img src="'+esc(d.signature28)+'" alt="Signature" style="max-height:40px;max-width:150px;object-fit:contain;display:block;margin:auto">'}};
-
 /* Decorative colour cues only; no business-data changes. */
 const modules29={dashboard:['overview','#8eafff','ภาพรวม','Overview'],pos:['sales','#62d3b8','ขายหน้าร้าน','Point of sale'],reservations:['sales','#62d3b8','จองสินค้า','Reservations'],retailOps:['sales','#62d3b8','งานขาย','Retail operations'],stock:['inventory','#f6c570','สต็อกสินค้า','Inventory'],stockReport:['inventory','#f6c570','สต็อกสินค้า','Inventory'],purchase:['inventory','#f6c570','จัดซื้อ','Purchasing'],stockIssue26:['inventory','#f6c570','จ่ายสินค้า','Stock issue'],branchMoves:['inventory','#f6c570','โอนย้าย','Transfers'],warehouseOps:['inventory','#f6c570','คลังสินค้า','Warehouse'],transfer:['inventory','#f6c570','ระหว่างบริษัท','Intercompany'],vendors:['inventory','#f6c570','คู่ค้า','Vendors'],docs:['documents','#c4a5ff','เอกสาร','Documents'],fulfillment:['documents','#c4a5ff','ค้างส่ง','Fulfillment'],income:['finance','#7fcaff','รายได้','Revenue'],reports:['finance','#7fcaff','รายงาน','Reports'],admin:['admin','#adc0d9','ผู้ใช้งาน','Users'],settings:['admin','#adc0d9','ตั้งค่า','Settings'],controlOps:['admin','#adc0d9','ควบคุมภายใน','Internal control']};
 function tone29(s){s=String(s||'').trim().toLowerCase();if(/ยกเลิก|void|cancelled|disabled|ไม่สำเร็จ|rejected/.test(s))return 'red';if(/จองแล้ว|pending|รอรับ|รอส่ง|waiting|unpaid|ค้าง|in transit|ระหว่างทาง/.test(s))return 'amber';if(/ยืนยันแล้ว|ครบแล้ว|ส่งมอบแล้ว|received|^paid$|^active$|completed|confirmed|delivered|ชำระแล้ว/.test(s))return 'teal';if(/drone.?inno|enterprise/.test(s))return 'purple';if(/13store|13 store|consumer/.test(s))return 'blue';return ''}
@@ -4242,21 +4242,14 @@ function billingPaper(d,copy=false){
     }));
   const html=paperDocumentHeader(d,copy?t17('สำเนาใบวางบิล','Copy of billing note'):t17('ต้นฉบับใบวางบิล','Original billing note'),[],[['กำหนดรับชำระ',paperDateBE(d.due)],['ผู้วางบิล',d.seller||'—'],...billingVoidDetails(d)])+
     table+paperTotal(d,d.amount,'ช่องยอดชำระหรือยอดค้างแสดงตามข้อมูลที่ยืนยันได้จากเอกสารอ้างอิง',[])+
-    paperSignatures(['ผู้รับวางบิล','ผู้วางบิล','ผู้อนุมัติ','วันที่นัดชำระเงิน'],['',d.seller]);
+    paperSignatures(['ผู้รับวางบิล','ผู้วางบิล','ผู้อนุมัติ','วันที่นัดชำระเงิน'],['',d.seller],d.signature28);
   return {html,classes:'paper-form paper-billing'+(rows.length<=8?' paper-short':'')};
-}
-function setPaperSignature(sheet,document){
-  const signature=document.signature28;
-  if(!signature||!/^data:image\/(png|jpeg|webp);base64,/.test(signature))return;
-  const line=sheet.querySelectorAll('.doc-signline')[1];
-  if(line)line.innerHTML='<img src="'+esc(signature)+'" style="max-width:120px" alt="'+t17('ลายเซ็น','Signature')+'">';
 }
 function printBill30(i,copy=false){
   const d=db.billing30[i];
   if(!d||!allowed('docs')||!billingScope(d))return;
   const {html,classes}=billingPaper(d,copy);
   docOpen21(html,classes);
-  setPaperSignature(modal.querySelector('.print-doc21'),d);
   modal.querySelector('.paper-preview').dataset.pdfName=d.company+'-'+d.id+'-billing'+(copy?'-copy':'');
   appendDocumentFlow('billing',d);
   if(!copy)modal.querySelector('.doc-actions21')?.insertAdjacentHTML('beforeend',
@@ -4287,7 +4280,6 @@ function openPaymentPaperBundle(type,index){
   openModal(paperToolbar(true)+'<div class="paper-preview" data-pdf-name="'+
     esc(d.company+'-'+d.id+'-'+type+'-set')+'">'+sections.join('')+'</div>');
   if(!modal.querySelector('.paper-preview'))return;
-  modal.querySelectorAll('.paper-preview > article').forEach(sheet=>setPaperSignature(sheet,d));
   preparePaperPreview();
   return true;
 }
