@@ -2570,13 +2570,14 @@ function salesPaper(d,type,copy=false,renderOnly=false){
   const main=paperDocumentHeader(meta,title,buyerDetails,[...(showReferences?[['เลขอ้างอิง / PO',delivery?source:orderRef]]:[]),['สาขา',d.branch||'—'],
     [t17('พนักงานขาย','Salesperson'),d.seller||'—'],
     ...(quote?[[t17('ยืนราคาถึง','Valid until'),d.validUntil||'—']]:[]),...(isSale&&!delivery?[[t17('ช่องทางชำระ','Payment method'),d.payment||'—']]:[]),
-    ...(showReferences?[['Tracking',d.delivery?.tracking||'—']]:[]),...documentTermsPairs(termsRecord),
+    ...(showReferences?[['Tracking',d.delivery?.tracking||'—']]:[]),...documentTermsPairs(termsRecord,invoice?paperDateBE:undefined),
     ...(quote?[[t17('วันจัดส่งสินค้า','Delivery date'),d.deliveryDate||t17('ไม่ระบุ','Unspecified')],
       ...(!d.due?[[t17('วันครบกำหนดชำระ','Payment due date'),t17('ไม่ระบุ','Unspecified')]]:[])]:[]),
     ...(d.zeroIssue?[[t17('เหตุผล / งานที่เบิก','Issue reason'),d.zeroIssue.reason],
       [t17('ผู้รับสินค้า','Recipient'),d.zeroIssue.recipient],...(showReferences?[[t17('เลขอ้างอิงการเบิก','Issue reference'),d.zeroIssue.reference]]:[])]:[]),
     ...(d.creditSettlement&&!delivery?[[t17('รับชำระเมื่อ','Payment received at'),time18({timestamp:d.creditSettlement.at})],
-      ...(showReferences?[[t17('เลขอ้างอิงการชำระ','Payment reference'),d.creditSettlement.ref||'—']]:[])]:[])]);
+      ...(showReferences?[[t17('เลขอ้างอิงการชำระ','Payment reference'),d.creditSettlement.ref||'—']]:[])]:[])],
+    invoice?{documentDate:paperDateBE(isoDay18(d)||d.date)}:undefined);
   const money=n=>docMoney21(n,d);
   const items=paperTable(['ลำดับ','ชื่อสินค้า','จำนวน','หน่วย','ราคา/หน่วย','ส่วนลด','ราคาสุทธิ/หน่วย','จำนวนเงิน'],
     lines.map((l,i)=>{
@@ -4215,7 +4216,7 @@ function writeBillingNote(){
   }
 }
 
-function billingDate(value){
+function paperDateBE(value){
   const date=String(value||'').trim();
   const iso=/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(date);
   const slash=/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:$|[ ,T])/.exec(date);
@@ -4234,11 +4235,11 @@ function billingPaper(d,copy=false){
       const hasPayments=invoice&&(invoiceSales(invoice).length||invoicePlans(invoice).some(plan=>plan.payments.length));
       const paid=hasPayments?invoicePaidAmount(invoice):(saleRecord?paidSaleAmount(saleRecord,x.amount):x.paidAmount??(sale?x.amount:invoice?0:null));
       return [j+1,sale?'บิลขาย':'ใบแจ้งหนี้',esc(x.id)+(x.revision?' · Rev.'+esc(x.revision):''),
-        billingDate(x.date),x.creditDays??'—',billingDate(x.due||d.due),money(x.amount),money(paid),
+        paperDateBE(x.date),x.creditDays??'—',paperDateBE(x.due||d.due),money(x.amount),money(paid),
         money(hasPayments||saleRecord?Math.max(0,money17(x.amount-paid)):(x.outstanding??(paid==null?null:money17(x.amount-paid))))];
     }));
-  const html=paperDocumentHeader(d,copy?t17('สำเนาใบวางบิล','Copy of billing note'):t17('ต้นฉบับใบวางบิล','Original billing note'),[],[['กำหนดรับชำระ',billingDate(d.due)],['ผู้วางบิล',d.seller||'—']],
-    {documentDate:billingDate(d.isoDate||isoDay18(d)||d.date)})+
+  const html=paperDocumentHeader(d,copy?t17('สำเนาใบวางบิล','Copy of billing note'):t17('ต้นฉบับใบวางบิล','Original billing note'),[],[['กำหนดรับชำระ',paperDateBE(d.due)],['ผู้วางบิล',d.seller||'—']],
+    {documentDate:paperDateBE(d.isoDate||isoDay18(d)||d.date)})+
     table+paperTotal(d,d.amount,'ช่องยอดชำระหรือยอดค้างแสดงตามข้อมูลที่ยืนยันได้จากเอกสารอ้างอิง',[])+
     paperSignatures(['ผู้รับวางบิล','ผู้วางบิล','ผู้อนุมัติ','วันที่นัดชำระเงิน'],['',d.seller]);
   return {html,classes:'paper-form paper-billing'+(rows.length<=8?' paper-short':'')};
@@ -6694,11 +6695,11 @@ function paymentRemindersPanel(){
       btn24(t17('ดูเอกสาร','View document'),'openLinkedDocument(\''+kind+'\','+index+')'),
     ])));
 }
-function documentTermsPairs(record){
+function documentTermsPairs(record,formatDue=value=>value){
   const pairs=[];
   if(record.center)pairs.push(['BU',record.center]);
   if(validCreditDays(record.creditDays))pairs.push([t17('เครดิตเทอม (วัน)','Credit term (days)'),record.creditDays]);
-  if(record.due)pairs.push([t17('วันครบกำหนดชำระ','Payment due date'),record.due]);
+  if(record.due)pairs.push([t17('วันครบกำหนดชำระ','Payment due date'),formatDue(record.due)]);
   return pairs;
 }
 function documentTermSummary(record,kind){
