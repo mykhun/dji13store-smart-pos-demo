@@ -3771,7 +3771,7 @@ let editDocument28=null,signatureDraft28='',defaultQuoteTerms28=quoteTerms18;
 const clone28=x=>JSON.parse(JSON.stringify(x));
 const docScope28=d=>!!currentUser()&&(currentUser().role==='admin'||((!d.branch||currentUser().branch===d.branch||currentUser().branch==='All')&&(!currentUser().company24||currentUser().company24==='All'||!companies.includes(d.company)||currentUser().company24===d.company)));
 const mayQuote28=d=>canAction('quote')&&docScope28(d)&&!d.confirmedAt&&!db.invoices.some(x=>x.quoteRoot28===(d.root28||d.id)||x.quote===d.id);
-const mayInvoice28=d=>allowed('docs')&&allowed('invoiceEdit28')&&docScope28(d)&&!(db.billing30||[]).some(b=>b.invoices.some(x=>x.id===d.id));
+const mayInvoice28=d=>allowed('docs')&&allowed('invoiceEdit28')&&docScope28(d)&&!(db.billing30||[]).some(b=>!b.voided&&b.invoices.some(x=>x.id===d.id));
 const snapshot28=d=>{let x=clone28(d);delete x.history28;return x};
 function audit28(action,d){db.audit??=[];db.audit.push({id:newId(),at:new Date().toISOString(),user:myName(),action:action+' · '+d.id})}
 const beginQuote28=quoteEditorStart;
@@ -4138,7 +4138,7 @@ function billingScope(note){
   return docScope28(note)&&(!note.billingBranches||note.billingBranches.every(branch=>docScope28({...note,branch})));
 }
 function billEligible30(){
-  const billed=new Set(db.billing30.flatMap(note=>(note.invoices||[]).map(d=>d.id)));
+  const billed=new Set(db.billing30.filter(note=>!note.voided).flatMap(note=>(note.invoices||[]).map(d=>d.id)));
   const invoicedSales=new Set(db.invoices.flatMap(invoice=>invoiceSales(invoice)));
   const sales=db.sales.filter(d=>!d.voided&&!invoicedSales.has(d)).map(d=>({...netSale24(d),billKind:'sale'}));
   const invoices=db.invoices.filter(d=>!invoiceSales(d).length).map(d=>({...d,billKind:'invoice'}));
@@ -4240,7 +4240,7 @@ function billingPaper(d,copy=false){
         paperDateBE(x.date),x.creditDays??'—',paperDateBE(x.due||d.due),money(x.amount),money(paid),
         money(hasPayments||saleRecord?Math.max(0,money17(x.amount-paid)):(x.outstanding??(paid==null?null:money17(x.amount-paid))))];
     }));
-  const html=paperDocumentHeader(d,copy?t17('สำเนาใบวางบิล','Copy of billing note'):t17('ต้นฉบับใบวางบิล','Original billing note'),[],[['กำหนดรับชำระ',paperDateBE(d.due)],['ผู้วางบิล',d.seller||'—']])+
+  const html=paperDocumentHeader(d,copy?t17('สำเนาใบวางบิล','Copy of billing note'):t17('ต้นฉบับใบวางบิล','Original billing note'),[],[['กำหนดรับชำระ',paperDateBE(d.due)],['ผู้วางบิล',d.seller||'—'],...billingVoidDetails(d)])+
     table+paperTotal(d,d.amount,'ช่องยอดชำระหรือยอดค้างแสดงตามข้อมูลที่ยืนยันได้จากเอกสารอ้างอิง',[])+
     paperSignatures(['ผู้รับวางบิล','ผู้วางบิล','ผู้อนุมัติ','วันที่นัดชำระเงิน'],['',d.seller]);
   return {html,classes:'paper-form paper-billing'+(rows.length<=8?' paper-short':'')};
@@ -4260,7 +4260,7 @@ function printBill30(i,copy=false){
   modal.querySelector('.paper-preview').dataset.pdfName=d.company+'-'+d.id+'-billing'+(copy?'-copy':'');
   appendDocumentFlow('billing',d);
   if(!copy)modal.querySelector('.doc-actions21')?.insertAdjacentHTML('beforeend',
-    btn24(t17('สำเนาใบวางบิล','Copy of billing note'),'printBill30('+i+',true)')+paymentPaperBundleButton('billing',i));
+    btn24(t17('สำเนาใบวางบิล','Copy of billing note'),'printBill30('+i+',true)')+paymentPaperBundleButton('billing',i)+billingVoidButton(i));
 }
 
 function paymentPaperBundleButton(type,index){
@@ -4292,13 +4292,67 @@ function openPaymentPaperBundle(type,index){
   return true;
 }
 
+function canVoidBillingNote(note){
+  return !!note&&!note.voided&&currentUser()?.role==='admin'&&allowed('docs')&&billingScope(note);
+}
+function billingVoidButton(index){
+  return canVoidBillingNote(db.billing30[index])?
+    btn24(t17('ยกเลิกใบวางบิล','Cancel billing note'),'openBillingVoidForm('+index+')','danger'):'';
+}
+function openBillingVoidForm(index){
+  const note=db.billing30[index];
+  if(!canVoidBillingNote(note))return;
+  openModal('<h2>'+t17('ยกเลิกใบวางบิล','Cancel billing note')+'</h2><p class="notice">'+esc(note.id)+' · '+
+    t17('เอกสารอ้างอิงจะกลับมาให้เลือกวางบิลใหม่ได้','The linked documents will be available for billing again.')+'</p>'+
+    '<form data-note-id="'+esc(note.id)+'" onsubmit="submitBillingVoid(event)"><label>'+
+    t17('เหตุผลการยกเลิก','Cancellation reason')+'<textarea name="reason" required maxlength="500"></textarea></label>'+
+    '<div class="row"><button type="submit" class="danger">'+t17('ยืนยันยกเลิกใบวางบิล','Confirm cancellation')+'</button>'+
+    '<button type="button" class="secondary" onclick="printBill30('+index+')">'+
+    t17('กลับไปดูเอกสาร','Back to document')+'</button></div></form>');
+}
+async function submitBillingVoid(event){
+  event.preventDefault();
+  const form=event.currentTarget;
+  const reason=form.elements.reason.value.trim();
+  if(!reason)return toast(t17('กรุณาระบุเหตุผลการยกเลิก','Enter a cancellation reason'));
+  if(billingSaving)return;
+  billingSaving=true;
+  try{
+    const cancel=()=>{
+      if(!form.isConnected||!modal.open)return;
+      const note=db.billing30.find(row=>row.id===form.dataset.noteId);
+      if(!canVoidBillingNote(note))return;
+      const saved=JSON.parse(localStorage.getItem('dji13-demo-smartpos-v1')||'{}');
+      if(!documentsMatchStorage(saved)){
+        return toast(t17('ข้อมูลเปลี่ยนในอีกแท็บ กรุณาโหลดหน้าใหม่','Data changed in another tab. Reload the page.'));
+      }
+      if(safe24('Cancel billing note '+note.id,()=>{
+        note.voided={reason,by:myName(),byId:currentUser().id,at:now24()};
+      })){
+        closeModal();
+        render();
+        printBill30(db.billing30.indexOf(note));
+      }
+    };
+    if(navigator.locks)await navigator.locks.request('billing-note-'+location.pathname,cancel);
+    else cancel();
+  }finally{billingSaving=false}
+}
+function billingVoidDetails(note){
+  if(!note.voided)return [];
+  const {reason,by,at}=note.voided;
+  return [[t17('สถานะ','Status'),t17('ยกเลิกแล้ว','Cancelled')],
+    [t17('เหตุผลการยกเลิก','Cancellation reason'),reason],
+    [t17('ผู้ยกเลิก','Cancelled by'),by],
+    [t17('วันเวลาที่ยกเลิก','Cancelled at'),time18({timestamp:at})]];
+}
 function billingTableActions(index){
   return '<div class="invoice-row-actions">'+
     btn24(t17('ดูเอกสาร','View document'),'printBill30('+index+')')+
     btn24(t17('ดูสำเนา','View copy'),'printBill30('+index+',true)')+
-    paymentPaperBundleButton('billing',index)+'</div>';
+    paymentPaperBundleButton('billing',index)+billingVoidButton(index)+'</div>';
 }
-const docs30=docs;docs=function(){let old=docTab16;if(old==='billing30')docTab16='invoice';let html=docs30();docTab16=old;let tab='<button class="'+(old==='billing30'?'primary':'secondary')+'" onclick="docTab16=\'billing30\';render()">ใบวางบิล</button>';html=html.replace(/<button[^>]*onclick="docTab16=\'shipment\';render\(\)"[^>]*>[^<]*<\/button>/,button=>tab+button);if(old==='shipment'&&allowed('fulfillment'))return html+box24('สินค้าค้างส่งตามใบเสนอราคา',pendingQuotePanel());if(old!=='billing30')return html;html=html.replace('class="primary" onclick="docTab16=\'invoice\';render()"','class="secondary" onclick="docTab16=\'invoice\';render()"');let cut=html.indexOf('<div class="panel scroll"');return html.slice(0,cut)+'<div class="panel scroll" style="margin-top:16px">'+(allowed('billing30')?'<button class="primary" onclick="billForm30()">+ เพิ่มเอกสาร</button>':'')+'<table class="billing-register-table"><thead><tr><th>เลขเอกสาร</th><th>ลูกค้า</th><th>บริษัท</th><th>สาขา</th><th>ผู้จัดทำ</th><th>วันที่</th><th>ครบกำหนด</th><th>ยอดสุทธิ</th><th>' + t17('การจัดการ','Actions') + '</th></tr></thead><tbody>'+db.billing30.filter(d=>billingScope(d)&&documentMatches(d)).map(d=>'<tr><td>'+esc(d.id)+'</td><td>'+esc(d.customer)+'</td><td>'+esc(d.company)+'</td><td>'+esc((d.billingBranches||[d.branch]).filter(Boolean).join(', ')||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.isoDate||isoDay18(d)||'—')+'</td><td>'+esc(d.due)+'</td><td>'+fmt(d.amount)+'</td><td>'+billingTableActions(db.billing30.indexOf(d))+'</td></tr>').join('')+'</tbody></table></div>'};
+const docs30=docs;docs=function(){let old=docTab16;if(old==='billing30')docTab16='invoice';let html=docs30();docTab16=old;let tab='<button class="'+(old==='billing30'?'primary':'secondary')+'" onclick="docTab16=\'billing30\';render()">ใบวางบิล</button>';html=html.replace(/<button[^>]*onclick="docTab16=\'shipment\';render\(\)"[^>]*>[^<]*<\/button>/,button=>tab+button);if(old==='shipment'&&allowed('fulfillment'))return html+box24('สินค้าค้างส่งตามใบเสนอราคา',pendingQuotePanel());if(old!=='billing30')return html;html=html.replace('class="primary" onclick="docTab16=\'invoice\';render()"','class="secondary" onclick="docTab16=\'invoice\';render()"');let cut=html.indexOf('<div class="panel scroll"');return html.slice(0,cut)+'<div class="panel scroll" style="margin-top:16px">'+(allowed('billing30')?'<button class="primary" onclick="billForm30()">+ เพิ่มเอกสาร</button>':'')+'<table class="billing-register-table"><thead><tr><th>เลขเอกสาร</th><th>ลูกค้า</th><th>บริษัท</th><th>สาขา</th><th>ผู้จัดทำ</th><th>วันที่</th><th>ครบกำหนด</th><th>ยอดสุทธิ</th><th>' + t17('การจัดการ','Actions') + '</th></tr></thead><tbody>'+db.billing30.filter(d=>billingScope(d)&&documentMatches(d)).map(d=>'<tr><td>'+esc(d.id)+(d.voided?'<br><span class="badge" style="color:#b42318">'+esc(t17('ยกเลิกแล้ว','Cancelled'))+'</span>':'')+'</td><td>'+esc(d.customer)+'</td><td>'+esc(d.company)+'</td><td>'+esc((d.billingBranches||[d.branch]).filter(Boolean).join(', ')||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.isoDate||isoDay18(d)||'—')+'</td><td>'+esc(d.due)+'</td><td>'+fmt(d.amount)+'</td><td>'+billingTableActions(db.billing30.indexOf(d))+'</td></tr>').join('')+'</tbody></table></div>'};
 const render30=render;render=function(){
   render30();
   translate16(document.querySelector('aside'));
@@ -5487,7 +5541,8 @@ function appendDocumentFlow(type,documentRecord){
   }
   for(const quote of [...quotes].filter(docScope28))show('quote',db.quotes.indexOf(quote),quote.id);
   for(const invoice of [...invoices].filter(docScope28))show('invoice',db.invoices.indexOf(invoice),invoice.id);
-  for(const note of notes)show('billing',db.billing30.indexOf(note),note.id);
+  for(const note of notes)show('billing',db.billing30.indexOf(note),
+    note.id+(note.voided?' · '+t17('ยกเลิกแล้ว','Cancelled'):''));
   for(const sale of [...sales].filter(canPrintSale)){
     const index=db.sales.indexOf(sale);
     if(!isUnpaidCreditSale(sale))show('receipt',index,sale.id);
