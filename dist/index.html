@@ -2512,7 +2512,7 @@ function companyLetterhead(company, cssClass){
   return '<img class="'+cssClass+'" src="./dji13store-letterhead.jpg" alt="DJI Premium Reseller by 13 Store">';
 }
 
-function paperDocumentHeader(d,title,buyerDetails,documentDetails,{includeBuyer=true}={}){
+function paperDocumentHeader(d,title,buyerDetails,documentDetails,{includeBuyer=true,documentDate=time18(d)}={}){
   const seller=documentSeller(d.company);
   const letterhead=companyLetterhead(d.company,'paper-logo');
   return '<div class="doc-head paper-company'+(letterhead?' has-letterhead':'')+'">'+letterhead+
@@ -2523,7 +2523,7 @@ function paperDocumentHeader(d,title,buyerDetails,documentDetails,{includeBuyer=
       docPair21('ชื่อลูกค้า',d.customer||'—')+docPair21('ที่อยู่',d.buyer?.address||'—')+
       docPair21('เบอร์โทร',d.buyer?.phone||'—')+docPair21('เลขประจำตัวผู้เสียภาษี',d.buyer?.tax||'—'):'')+
     buyerDetails.map(([k,v])=>docPair21(k,v)).join('')+'</div>'+
-    '<div>'+docPair21('เลขเอกสาร',d.id)+docPair21('วันที่',time18(d))+
+    '<div>'+docPair21('เลขเอกสาร',d.id)+docPair21('วันที่',documentDate)+
     documentDetails.map(([k,v])=>docPair21(k,v)).join('')+'</div></div>';
 }
 function paperTable(headers,rows){
@@ -4215,8 +4215,15 @@ function writeBillingNote(){
   }
 }
 
+function billingDate(value){
+  const date=String(value||'').trim();
+  const iso=/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(date);
+  const slash=/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:$|[ ,T])/.exec(date);
+  if(!iso&&!slash)return '—';
+  const [,day,month,year]=slash||[null,iso[3],iso[2],iso[1]];
+  return day.padStart(2,'0')+'/'+month.padStart(2,'0')+'/'+(Number(year)+(Number(year)<2400?543:0));
+}
 function billingPaper(d,copy=false){
-
   const rows=d.invoices||[];
   const money=n=>n==null?'—':docMoney21(n,d);
   const table=paperTable(['ลำดับ','ประเภท','เลขเอกสาร','วันที่','เครดิต (วัน)','ครบกำหนด','จำนวนเงิน','ชำระแล้ว','ค้างชำระ'],
@@ -4227,10 +4234,11 @@ function billingPaper(d,copy=false){
       const hasPayments=invoice&&(invoiceSales(invoice).length||invoicePlans(invoice).some(plan=>plan.payments.length));
       const paid=hasPayments?invoicePaidAmount(invoice):(saleRecord?paidSaleAmount(saleRecord,x.amount):x.paidAmount??(sale?x.amount:invoice?0:null));
       return [j+1,sale?'บิลขาย':'ใบแจ้งหนี้',esc(x.id)+(x.revision?' · Rev.'+esc(x.revision):''),
-        esc(String(x.date||'—').replace(/(?:[ ,]+|T)\d{1,2}:\d{2}.*$/,'')),x.creditDays??'—',esc(x.due||d.due||'—'),money(x.amount),money(paid),
+        billingDate(x.date),x.creditDays??'—',billingDate(x.due||d.due),money(x.amount),money(paid),
         money(hasPayments||saleRecord?Math.max(0,money17(x.amount-paid)):(x.outstanding??(paid==null?null:money17(x.amount-paid))))];
     }));
-  const html=paperDocumentHeader(d,copy?t17('สำเนาใบวางบิล','Copy of billing note'):t17('ต้นฉบับใบวางบิล','Original billing note'),[],[['กำหนดรับชำระ',d.due||'—'],['ผู้วางบิล',d.seller||'—']])+
+  const html=paperDocumentHeader(d,copy?t17('สำเนาใบวางบิล','Copy of billing note'):t17('ต้นฉบับใบวางบิล','Original billing note'),[],[['กำหนดรับชำระ',billingDate(d.due)],['ผู้วางบิล',d.seller||'—']],
+    {documentDate:billingDate(d.isoDate||isoDay18(d)||d.date)})+
     table+paperTotal(d,d.amount,'ช่องยอดชำระหรือยอดค้างแสดงตามข้อมูลที่ยืนยันได้จากเอกสารอ้างอิง',[])+
     paperSignatures(['ผู้รับวางบิล','ผู้วางบิล','ผู้อนุมัติ','วันที่นัดชำระเงิน'],['',d.seller]);
   return {html,classes:'paper-form paper-billing'+(rows.length<=8?' paper-short':'')};
