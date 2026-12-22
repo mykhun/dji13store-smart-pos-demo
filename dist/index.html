@@ -2469,7 +2469,7 @@ function paperToolbar(bundle=false){
     '<output aria-live="polite">100%</output>'+
     '<button class="secondary" type="button" aria-label="'+t17('ซูมเข้า','Zoom in')+'" onclick="zoomPaper(10)">+</button>'+
     '<button class="secondary" type="button" aria-label="'+t17('พอดีความกว้าง','Fit to width')+'" onclick="zoomPaper(0)">'+t17('พอดี','Fit')+'</button><small class="paper-format">'+t17('A4 · ขอบแคบ','A4 · Narrow margins')+'</small></div>'+
-    paperAction('⇩',t17('ดาวน์โหลดเอกสาร PDF','Download document PDF'),'button','type="button" onclick="downloadCurrentPaper(this)"')+
+    paperAction('⇩',bundle?t17('ดาวน์โหลด PDF เป็นชุด','Download PDF set'):t17('ดาวน์โหลดเอกสาร PDF','Download document PDF'),'button','type="button" onclick="downloadCurrentPaper(this)"')+
     paperAction('🖨︎',print,'button','type="button" onclick="printCurrentPaper()"')+
     paperAction('×',t17('ปิด','Close'),'button','type="button" onclick="goBackDialog()"')+'</div>';
 }
@@ -4193,10 +4193,18 @@ function printBill30(i,copy=false){
 }
 
 function paymentPaperBundleButton(type,index){
-  return btn24(t17('พิมพ์เป็นชุด','Print set'),'printPaymentPaperBundle(\''+type+'\','+index+')');
+  const args="('"+type+"',"+index+")";
+  return btn24(t17('พิมพ์เป็นชุด','Print set'),'printPaymentPaperBundle'+args)+
+    btn24(t17('ดาวน์โหลด PDF เป็นชุด','Download PDF set'),'downloadPaymentPaperBundle'+args);
 }
 function printPaymentPaperBundle(type,index){
-  if(!allowed('docs'))return;
+  if(openPaymentPaperBundle(type,index))return printCurrentPaper();
+}
+function downloadPaymentPaperBundle(type,index){
+  if(openPaymentPaperBundle(type,index))return downloadCurrentPaper();
+}
+function openPaymentPaperBundle(type,index){
+  if(!['invoice','billing'].includes(type)||!allowed('docs'))return;
   const billing=type==='billing';
   const d=billing?db.billing30[index]:db.invoices[index];
   if(!d||!(billing?billingScope(d):docScope28(d)))return;
@@ -4207,9 +4215,10 @@ function printPaymentPaperBundle(type,index){
   });
   openModal(paperToolbar(true)+'<div class="paper-preview" data-pdf-name="'+
     esc(d.company+'-'+d.id+'-'+type+'-set')+'">'+sections.join('')+'</div>');
+  if(!modal.querySelector('.paper-preview'))return;
   modal.querySelectorAll('.paper-preview > article').forEach(sheet=>setPaperSignature(sheet,d));
   preparePaperPreview();
-  return printCurrentPaper();
+  return true;
 }
 
 const docs30=docs;docs=function(){let old=docTab16;if(old==='billing30')docTab16='invoice';let html=docs30();docTab16=old;let tab='<button class="'+(old==='billing30'?'primary':'secondary')+'" onclick="docTab16=\'billing30\';render()">ใบวางบิล</button>';html=html.replace(/<button[^>]*onclick="docTab16=\'shipment\';render\(\)"[^>]*>[^<]*<\/button>/,button=>tab+button);if(old==='shipment'&&allowed('fulfillment'))return html+box24('สินค้าค้างส่งตามใบเสนอราคา',pendingQuotePanel());if(old!=='billing30')return html;html=html.replace('class="primary" onclick="docTab16=\'invoice\';render()"','class="secondary" onclick="docTab16=\'invoice\';render()"');let cut=html.indexOf('<div class="panel scroll"');return html.slice(0,cut)+'<div class="panel scroll" style="margin-top:16px">'+(allowed('billing30')?'<button class="primary" onclick="billForm30()">+ เพิ่มเอกสาร</button>':'')+'<table><thead><tr><th>เลขเอกสาร</th><th>ลูกค้า</th><th>บริษัท</th><th>สาขา</th><th>ผู้จัดทำ</th><th>วันที่</th><th>ครบกำหนด</th><th>ยอดสุทธิ</th><th></th></tr></thead><tbody>'+db.billing30.filter(d=>billingScope(d)&&documentMatches(d)).map(d=>'<tr><td>'+esc(d.id)+'</td><td>'+esc(d.customer)+'</td><td>'+esc(d.company)+'</td><td>'+esc((d.billingBranches||[d.branch]).filter(Boolean).join(', ')||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.isoDate||isoDay18(d)||'—')+'</td><td>'+esc(d.due)+'</td><td>'+fmt(d.amount)+'</td><td><button class="secondary" onclick="printBill30('+db.billing30.indexOf(d)+')">ดูเอกสาร</button> '+
