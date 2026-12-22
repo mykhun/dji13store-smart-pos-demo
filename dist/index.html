@@ -5541,8 +5541,10 @@ function appendDocumentFlow(type,documentRecord){
   }
   for(const quote of [...quotes].filter(docScope28))show('quote',db.quotes.indexOf(quote),quote.id);
   for(const invoice of [...invoices].filter(docScope28))show('invoice',db.invoices.indexOf(invoice),invoice.id);
-  for(const note of notes)show('billing',db.billing30.indexOf(note),
-    note.id+(note.voided?' · '+t17('ยกเลิกแล้ว','Cancelled'):''));
+  for(const note of notes){
+    if(type==='billing'&&note.id===documentRecord.id)continue;
+    show('billing',db.billing30.indexOf(note),note.id+(note.voided?' · '+t17('ยกเลิกแล้ว','Cancelled'):''));
+  }
   for(const sale of [...sales].filter(canPrintSale)){
     const index=db.sales.indexOf(sale);
     if(!isUnpaidCreditSale(sale))show('receipt',index,sale.id);
