@@ -102,6 +102,24 @@
     if(!r.ok)throw new ApiError(r.status,text);
     return text?JSON.parse(text):null;
   }
+  // app_state.key is unique. A reservation survives browser refresh and prevents
+  // two sessions from issuing the same number while their invoice syncs lag.
+  window.pos13ReserveInvoiceSequence=async function(prefix,minimum){
+    if(!/^INV-(13S|DNN)-[0-9]{6}-$/.test(prefix)||!Number.isSafeInteger(minimum)||minimum<1)
+      throw new Error('Invalid invoice series');
+    const series='invoice-number.'+prefix;
+    for(let attempt=0;attempt<12;attempt++){
+      const latest=await rest('GET','app_state?select=key&key=like.'+series+'*&order=key.desc&limit=1');
+      const last=latest.length?Number(latest[0].key.slice(series.length)):0;
+      const sequence=Math.max(minimum,last+1);
+      const key=series+String(sequence).padStart(12,'0');
+      const inserted=await rest('POST','app_state?on_conflict=key&select=key',
+        [{key,value:{issuedAt:new Date().toISOString()}}],
+        {Prefer:'resolution=ignore-duplicates,return=representation'});
+      if(inserted?.some(row=>row.key===key))return sequence;
+    }
+    throw new Error('Could not reserve an invoice number');
+  };
   async function getAll(table,select){
     var out=[],from=0,size=1000;
     for(;;){
