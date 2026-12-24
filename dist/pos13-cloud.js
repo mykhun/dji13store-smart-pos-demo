@@ -120,6 +120,20 @@
     }
     throw new Error('Could not reserve an invoice number');
   };
+  const documentRegistryPrefix='document-registry.';
+  window.pos13PublishDocumentRegistry=async function(registry,expectedRevision){
+    const member=(await loadMember()).member;
+    if(member.role!=='admin')throw new Error('Administrative rights required');
+    const latest=await rest('GET','app_state?select=key&key=like.'+documentRegistryPrefix+'*&order=key.desc&limit=1');
+    const previous=latest.length?Number(latest[0].key.slice(documentRegistryPrefix.length)):0;
+    if(previous!==expectedRevision)throw new Error('Document registry changed. Refresh and try again.');
+    const revision=previous+1,key=documentRegistryPrefix+String(revision).padStart(12,'0');
+    const rows=await rest('POST','app_state?on_conflict=key&select=key',
+      [{key,value:{revision,mapping:registry}}],
+      {Prefer:'resolution=ignore-duplicates,return=representation'});
+    if(!rows?.some(row=>row.key===key))throw new Error('Document registry changed. Refresh and try again.');
+    return revision;
+  };
   async function getAll(table,select){
     var out=[],from=0,size=1000;
     for(;;){
@@ -153,6 +167,7 @@
     if(db&&typeof db==='object'){
       var arrays=[];
       Object.keys(db).forEach(function(name){
+        if(name==='documentNumberRegistry')return;
         if(Array.isArray(db[name])){
           arrays.push(name);var rows=rowsOf(name,db[name]),m={};
           rows.forEach(function(r){m[r.key]=r.json});
@@ -194,6 +209,8 @@
       });
     }
     for(var key in S)if(key.indexOf('db.')===0&&key!=='db.__arrays')db[key.slice(3)]=S[key];
+    const registryKey=Object.keys(S).filter(key=>key.startsWith(documentRegistryPrefix)).sort().at(-1);
+    if(registryKey&&Array.isArray(S[registryKey]?.mapping))db.documentNumberRegistry=S[registryKey];
     lsSet(DB,JSON.stringify(db));
     for(var lk in STATE_KEYS){var v=S[STATE_KEYS[lk]];if(v!=null)lsSet(lk,JSON.stringify(v));else lsDel(lk)}
   }
