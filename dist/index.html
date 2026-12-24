@@ -568,7 +568,7 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .paper-pdf-stage{position:fixed;top:0;left:-20000px;width:210mm;pointer-events:none}
   .paper-pdf-stage .print-doc21{min-height:297mm}
   .paper-download-status{flex-basis:100%;color:#38516f;text-align:right;pointer-events:none}
-  .doc-actions21:has(.document-packages),.document-flow.doc-actions21{width:min(100%,210mm);margin:14px auto 0}
+  .doc-actions21:has(.document-packages),.document-flow{width:min(100%,210mm);margin:0 auto 12px}
   .doc-actions21>.document-packages,.row>.document-packages{flex:1 1 min(100%,680px);min-width:0}
   .document-packages{border:1px solid #dee6f2;border-radius:16px;background:#fff;padding:16px;min-width:0}
   .document-packages-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-bottom:12px}
@@ -581,6 +581,9 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .document-package .row{align-items:center}
   .document-package button{min-height:42px}
   .document-flow .row{gap:8px}
+  .document-flow h3{margin:0 0 8px}
+  .document-flow .row+.row{margin-top:8px}
+  .document-flow .notice{margin:8px 0}
 }
 @media print{.paper-pdf-stage{display:none!important}}
 @media screen{
@@ -2702,6 +2705,21 @@ function pageOverflows(sheet){
 function paginatePaper(original){
   if(!pageOverflows(original))return;
   const nodes=[...original.children];
+  // Measure before detaching: continuation pages may contain only short rows.
+  for(const table of original.querySelectorAll('table')){
+    if(table.querySelector('colgroup')||table.tBodies[0]?.rows.length<2)continue;
+    const headers=[...table.tHead?.rows[0]?.cells||[]];
+    const width=table.getBoundingClientRect().width;
+    if(!width||!headers.length||headers.some(cell=>cell.colSpan!==1))continue;
+    const columns=document.createElement('colgroup');
+    for(const header of headers){
+      const column=document.createElement('col');
+      column.style.width=(header.getBoundingClientRect().width/width*100)+'%';
+      columns.append(column);
+    }
+    table.prepend(columns);
+    table.style.tableLayout='fixed';
+  }
   const template=original.cloneNode(false);
   template.classList.remove('paper-short');
   original.classList.remove('paper-short');
@@ -5578,13 +5596,13 @@ function appendDocumentFlow(type,documentRecord){
   if(!documentRecord||!actions||!allowed('docs')||!docScope28(documentRecord))return;
   // Old revisions use a copy of the record and must stay read-only.
   if(type==='quote'&&!db.quotes.includes(documentRecord)||type==='invoice'&&!db.invoices.includes(documentRecord))return;
-  const links=new Map();
+  const links=new Map(),nextActions=new Map();
   const show=(kind,index,id)=>{
     if(index>=0&&(kind!==type||id!==documentRecord.id)){
-      links.set(kind+':'+index,btn24((kind==='sale'&&isUnpaidCreditSale(db.sales[index])?t17('ใบแจ้งหนี้ขายเชื่อ','Credit sale invoice'):t17(...flowLabels[kind]))+' · '+id,'openLinkedDocument(\''+kind+'\','+index+')'));
+      links.set(kind+':'+index,btn24((kind==='sale'&&isUnpaidCreditSale(db.sales[index])?t17('ใบแจ้งหนี้ขายเชื่อ','Credit sale invoice'):kind==='sale'?t17('เปิดบิลขาย','Open sales bill'):t17(...flowLabels[kind]))+' · '+id,'openLinkedDocument(\''+kind+'\','+index+')'));
     }
   };
-  const addAction=(label,code)=>links.set(code,btn24(label,code,'primary'));
+  const addAction=(label,code)=>nextActions.set(code,btn24(label,code,'primary'));
   const quotes=new Set(),invoices=new Set(),sales=new Set(),notes=new Set();
   if(type==='quote')quotes.add(documentRecord);
   if(type==='invoice')invoices.add(documentRecord);
@@ -5640,22 +5658,33 @@ function appendDocumentFlow(type,documentRecord){
   if(type==='quote'&&mayQuote28(documentRecord)){
     addAction(t17('ยืนยันและสร้างใบแจ้งหนี้','Confirm and create invoice'),'confirmQuote28('+db.quotes.indexOf(documentRecord)+')');
   }
-  if(['invoice','sale','receipt'].includes(type)&&allowed('billing30')&&billEligible30().some(row=>row.id===documentRecord.id)){
-    const collection=type==='invoice'?'invoices':'sales';
-    addAction(t17('สร้างใบวางบิล','Create billing note'),'billForm30(db.'+collection+'['+db[collection].indexOf(documentRecord)+'].id)');
-  }
-  if(type==='invoice'&&maySettleInvoice(documentRecord)){
-    const index=db.invoices.indexOf(documentRecord);
-    const delivered=Object.values(quoteForInvoice(documentRecord)?.fulfilled||{}).some(quantity=>quantity>0);
-    if(!delivered){
-      addAction(t17('บันทึกรับชำระและออกใบเสร็จ','Record payment and issue receipt'),'invoicePaymentForm('+index+')');
-    }
-    if(delivered||existingInvoiceSales(documentRecord).length){
-      addAction(t17('เชื่อมบิลขายที่มีอยู่','Link an existing receipt'),'linkInvoiceSaleForm('+index+')');
+  const relatedInvoices=[...invoices].filter(docScope28);
+  if(allowed('billing30')&&['quote','invoice','sale','receipt'].includes(type)){
+    const sources=type==='quote'?relatedInvoices:[documentRecord];
+    const eligible=new Set(billEligible30().map(row=>row.id));
+    for(const source of sources.filter(row=>eligible.has(row.id))){
+      const collection=['quote','invoice'].includes(type)?'invoices':'sales';
+      addAction(t17('สร้างใบวางบิล','Create billing note')+
+        (sources.length>1?' · '+source.id:''),'billForm30(db.'+collection+'['+db[collection].indexOf(source)+'].id)');
     }
   }
-  if(type==='sale'&&canSettleCreditSale(documentRecord)){
-    addAction(t17('บันทึกรับชำระ','Record payment'),'creditSalePaymentForm('+db.sales.indexOf(documentRecord)+')');
+  if(type==='invoice'||type==='billing'&&!documentRecord.voided){
+    for(const invoice of relatedInvoices.filter(maySettleInvoice)){
+      const index=db.invoices.indexOf(invoice);
+      const suffix=relatedInvoices.length>1?' · '+invoice.id:'';
+      const delivered=Object.values(quoteForInvoice(invoice)?.fulfilled||{}).some(quantity=>quantity>0);
+      if(!delivered){
+        addAction(t17('รับชำระและออกบิลขาย','Record payment and issue sales bill')+suffix,'invoicePaymentForm('+index+')');
+      }
+      if(delivered||existingInvoiceSales(invoice).length){
+        addAction(t17('เชื่อมบิลขายที่มีอยู่','Link an existing sales bill')+suffix,'linkInvoiceSaleForm('+index+')');
+      }
+    }
+  }
+  const creditSales=type==='billing'&&!documentRecord.voided?[...sales]:type==='sale'?[documentRecord]:[];
+  for(const sale of creditSales.filter(canSettleCreditSale)){
+    addAction(t17('บันทึกรับชำระ','Record payment')+(type==='billing'?' · '+sale.id:''),
+      'creditSalePaymentForm('+db.sales.indexOf(sale)+')');
   }
   if(['sale','receipt'].includes(type)&&documentRecord.voided&&!isUnpaidCreditSale(documentRecord)&&canIssueCredit()&&
     !db.creditNotes.some(credit=>credit.sourceId===documentRecord.id&&!credit.returnId)&&remainingCredit(documentRecord).amount>0){
@@ -5667,10 +5696,13 @@ function appendDocumentFlow(type,documentRecord){
         'creditMethodForm('+db.sales.indexOf(documentRecord)+','+db.returns.indexOf(entry.adjustment)+')');
     }
   }
-  if(!links.size)return;
+  if(!links.size&&!nextActions.size)return;
   const section=document.createElement('section');
-  section.className='panel doc-actions21 document-flow';
-  section.innerHTML='<h3>'+t17('เอกสารที่เกี่ยวข้อง','Related documents')+'</h3><div class="row">'+[...links.values()].join('')+'</div>';
+  section.className='panel document-flow';
+  section.innerHTML='<h3>'+t17('ดำเนินการเอกสาร','Document workflow')+'</h3>'+
+    (nextActions.size?'<div class="row">'+[...nextActions.values()].join('')+'</div>':'')+
+    (links.size?'<div class="row" aria-label="'+t17('เอกสารที่เกี่ยวข้อง','Related documents')+'">'+
+      [...links.values()].join('')+'</div>':'');
   const outstanding=type==='invoice'?money17(documentRecord.amount-invoicePaidAmount(documentRecord)):null;
   if(outstanding!==null){
     const voidedSale=invoiceSales(documentRecord).find(sale=>sale.voided);
@@ -5679,7 +5711,7 @@ function appendDocumentFlow(type,documentRecord){
       outstanding<=0?t17('ชำระครบแล้ว','Paid in full'):
       t17('ยอดค้างชำระ','Amount due')+' '+esc((documentRecord.currency||'THB')+' '+docMoney21(outstanding,documentRecord)))+'</p>');
   }
-  actions.after(section);
+  modal.querySelector('.paper-preview').before(section);
 }
 function openLinkedDocument(kind,index){
   if(!allowed('docs'))return;
