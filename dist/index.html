@@ -147,16 +147,16 @@ dialog:has(.quote-editor-layout){width:min(1120px,96vw)!important;max-width:96vw
   .quote-editor-footer{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
 
-.quote-table-actions{display:grid;gap:6px;min-width:215px}
-.quote-action-status{justify-self:start}
-.quote-action-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.quote-table-actions :is(button,summary){min-height:34px;margin:0!important;padding:6px 9px;font-size:.87em;line-height:1.2}
-.quote-action-controls>button.primary{flex:1 0 100%}
-.quote-action-menu{flex:1}
-.quote-action-menu summary{cursor:pointer;width:max-content}
-.quote-action-menu[open]{flex-basis:100%}
-.quote-action-menu-list{display:grid;gap:4px;margin-top:5px}
-.quote-action-menu-list button{width:100%;text-align:start;white-space:normal;overflow-wrap:anywhere}
+.quote-table-actions{display:grid;grid-template-columns:112px 144px 68px;align-items:center;gap:8px}
+.quote-action-status{display:grid;place-items:center;text-align:center;min-height:40px;white-space:normal}
+.quote-table-actions :is(button,summary){min-height:40px;width:100%;margin:0!important;padding:4px 6px;font-size:.87em;line-height:1.2}
+.quote-table-actions>button,.quote-action-menu summary{height:40px}
+.quote-table-actions>button.primary{background:#eee7f9;color:#4b2783;border:1px solid #dfd1f4;box-shadow:none}
+.quote-action-menu{display:contents}
+.quote-action-menu summary{display:grid;place-items:center;cursor:pointer;list-style:none;border:1px solid #dce4ee;border-radius:8px}
+.quote-action-menu summary::-webkit-details-marker{display:none}
+.quote-action-menu-list{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:6px;background:#fff;border:1px solid #dce4ee;border-radius:8px}
+.quote-action-menu-list button{text-align:start;white-space:normal;overflow-wrap:anywhere}
 .quote-item-table table{min-width:640px}
 .quote-item-table th:nth-child(4){width:90px}
 .quote-line-net{white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -587,7 +587,12 @@ body[data-module="sales"] #app:has(.pos-compact){padding-top:10px}
   .document-package p{margin:5px 0 0;color:#536781;font-size:13px}
   .document-package .row{align-items:center}
   .document-package button{min-height:42px}
-  .document-flow .row{gap:8px}
+  .document-flow .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .document-flow .row>button{width:100%;min-height:52px;margin:0!important;padding:8px 10px;white-space:normal;overflow-wrap:anywhere}
+  .document-flow .document-flow-link{display:grid;align-content:center;gap:3px;text-align:start}
+  .document-flow-link small{color:#53657d;font-size:.83em;font-weight:500;font-variant-numeric:tabular-nums}
+  @media(max-width:760px){.document-flow .row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:420px){.document-flow .row{grid-template-columns:minmax(0,1fr)}}
   .document-flow h3{margin:0 0 8px}
   .document-flow .row+.row{margin-top:8px}
   .document-flow .notice{margin:8px 0}
@@ -1535,7 +1540,7 @@ function toggleSaleItems(button,index){
   button.title=label;
   button.firstElementChild.textContent=expanded?'−':'+';
 }
-function docs16(){let tabs=[['sale',t17('รายการขาย','Sales documents')],['quote','ใบเสนอราคา'],['invoice','ใบแจ้งหนี้'],['shipment','การจัดส่ง'],['creditNote','ใบลดหนี้'],['warranty',t17('รายการเคลมสินค้า','Warranty claims')]];if(allowed('branchMoves'))tabs.push(['branchMoves',t17('ใบโอนสินค้า','Stock transfers')]);let rows=docTab16==='creditNote'?[]:docTab16==='sale'?db.sales:docTab16==='quote'?db.quotes:docTab16==='invoice'?db.invoices:db.sales.filter(d=>!d.voided&&d.mode==='จัดส่ง');rows=rows.filter(d=>docScope28(d)&&documentMatches(d));let html=heading('Documents / เอกสาร','แยกตามประเภทเอกสาร')+'<div class="row panel">'+tabs.map(([k,l])=>'<button class="'+(k===docTab16?'primary':'secondary')+'" onclick="docTab16=\''+k+'\';render()">'+l+'</button>').join('')+'</div><div class="panel scroll" style="margin-top:16px">'+(docTab16==='quote'?'<button class="primary" onclick="quoteEditorStart()">+ สร้างใบเสนอราคา</button>':docTab16==='invoice'?'<button class="primary" onclick="invoiceForm16()">+ สร้างใบแจ้งหนี้จากใบเสนอราคา</button>':'')+'<table'+(docTab16==='invoice'?' class="invoice-register-table"':'')+'><thead><tr><th>เลขเอกสาร</th><th>บริษัท</th><th>สาขา</th><th>ผู้ขาย / ผู้จัดทำ</th><th>ลูกค้า</th><th>เครดิต (วัน)</th><th>ครบกำหนดชำระ</th><th>ยอดสุทธิ</th><th>'+(docTab16==='invoice'?t17('การจัดการ','Actions'):'')+'</th></tr></thead><tbody>'+rows.map(d=>{let src=docTab16==='sale'||docTab16==='shipment'?'sales':docTab16==='quote'?'quotes':'invoices',i=db[src].indexOf(d);return '<tr><td>'+(docTab16==='sale'?saleItemsToggle(i):'')+esc(d.id)+'</td><td>'+esc(d.company||'DJI13STORE')+'</td><td>'+esc(d.branch||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.customer||'-')+'</td><td>'+esc(d.creditDays??'—')+'</td><td>'+(docTab16==='invoice'?invoiceRegisterDue(d):esc(d.due||'—')+paymentDueBadge(d,docTab16))+'</td><td>'+fmt(d.amount)+'</td><td>'+(docTab16==='quote'?quoteTableActions(d,i):docTab16==='invoice'?invoiceTableActions(d,i):docTab16==='shipment'?esc(d.delivery?.tracking||'รอ Tracking')+' <button class="secondary" onclick="editTracking('+i+')">แก้ไข</button>': (docTab16==='sale'&&!d.voided?saleDocumentMenuButton(d):
+function docs16(){let tabs=[['sale',t17('รายการขาย','Sales documents')],['quote','ใบเสนอราคา'],['invoice','ใบแจ้งหนี้'],['shipment','การจัดส่ง'],['creditNote','ใบลดหนี้'],['warranty',t17('รายการเคลมสินค้า','Warranty claims')]];if(allowed('branchMoves'))tabs.push(['branchMoves',t17('ใบโอนสินค้า','Stock transfers')]);let rows=docTab16==='creditNote'?[]:docTab16==='sale'?db.sales:docTab16==='quote'?db.quotes:docTab16==='invoice'?db.invoices:db.sales.filter(d=>!d.voided&&d.mode==='จัดส่ง');rows=rows.filter(d=>docScope28(d)&&documentMatches(d));let html=heading('Documents / เอกสาร','แยกตามประเภทเอกสาร')+'<div class="row panel">'+tabs.map(([k,l])=>'<button class="'+(k===docTab16?'primary':'secondary')+'" onclick="docTab16=\''+k+'\';render()">'+l+'</button>').join('')+'</div><div class="panel scroll" style="margin-top:16px">'+(docTab16==='quote'?'<button class="primary" onclick="quoteEditorStart()">+ สร้างใบเสนอราคา</button>':docTab16==='invoice'?'<button class="primary" onclick="invoiceForm16()">+ สร้างใบแจ้งหนี้จากใบเสนอราคา</button>':'')+'<table'+(docTab16==='invoice'?' class="invoice-register-table"':'')+'><thead><tr><th>เลขเอกสาร</th><th>บริษัท</th><th>สาขา</th><th>ผู้ขาย / ผู้จัดทำ</th><th>ลูกค้า</th><th>เครดิต (วัน)</th><th>ครบกำหนดชำระ</th><th>ยอดสุทธิ</th><th>'+(docTab16==='quote'?t17('สถานะและการจัดการ','Status and actions'):docTab16==='invoice'?t17('การจัดการ','Actions'):'')+'</th></tr></thead><tbody>'+rows.map(d=>{let src=docTab16==='sale'||docTab16==='shipment'?'sales':docTab16==='quote'?'quotes':'invoices',i=db[src].indexOf(d);return '<tr><td>'+(docTab16==='sale'?saleItemsToggle(i):'')+esc(d.id)+'</td><td>'+esc(d.company||'DJI13STORE')+'</td><td>'+esc(d.branch||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.customer||'-')+'</td><td>'+esc(d.creditDays??'—')+'</td><td>'+(docTab16==='invoice'?invoiceRegisterDue(d):esc(d.due||'—')+paymentDueBadge(d,docTab16))+'</td><td>'+fmt(d.amount)+'</td><td>'+(docTab16==='quote'?quoteTableActions(d,i):docTab16==='invoice'?invoiceTableActions(d,i):docTab16==='shipment'?esc(d.delivery?.tracking||'รอ Tracking')+' <button class="secondary" onclick="editTracking('+i+')">แก้ไข</button>': (docTab16==='sale'&&!d.voided?saleDocumentMenuButton(d):
     '<button class="secondary" onclick="showDoc(db.'+src+'['+i+'],\''+docTab16+'\')">'+
     (docTab16==='sale'?'ต้นฉบับ':'ดูเอกสาร')+'</button>')+
     (docTab16==='sale'?(d.voided?btn24(t17('ดูประวัติยกเลิก','View cancellation'), 'showSaleVoidHistory('+i+')')+
@@ -5622,13 +5627,13 @@ function quoteWorkflowActions(quote,index,view,utilities){
     btn24(label+' · '+record.id,"openLinkedDocument('"+kind+"',"+collection.indexOf(record)+")")).join('');
   const [primary,...more]=next;
   return '<div class="quote-table-actions"><span class="quote-action-status badge" data-tone29="'+status[2]+'">'+
-    esc(t17(status[0],status[1]))+'</span><div class="quote-action-controls">'+
-    (primary?btn24(primary[0],primary[1],'primary'):'')+view+
+    esc(t17(status[0],status[1]))+'</span>'+
+    (primary?btn24(primary[0],primary[1],'primary'):view)+
     '<details class="quote-action-menu"><summary class="secondary">'+t17('เพิ่มเติม','More')+'</summary>'+
-    '<div class="quote-action-menu-list">'+more.map(([label,code])=>btn24(label,code)).join('')+
+    '<div class="quote-action-menu-list">'+(primary?view:'')+more.map(([label,code])=>btn24(label,code)).join('')+
     linked('invoice',invoices,db.invoices,t17('ใบแจ้งหนี้','Invoice'))+
     linked('billing',notes,db.billing30,t17('ใบวางบิล','Billing note'))+
-    linked('sale',sales,db.sales,t17('เปิดบิลขาย','Open sales bill'))+utilities+'</div></details></div></div>';
+    linked('sale',sales,db.sales,t17('เปิดบิลขาย','Open sales bill'))+utilities+'</div></details></div>';
 }
 function hasRecordedFulfillment(quote){
   return Object.values(quote?.fulfilled||{}).some(quantity=>quantity>0);
@@ -5690,7 +5695,10 @@ function appendDocumentFlow(type,documentRecord){
   const links=new Map(),nextActions=new Map();
   const show=(kind,index,id)=>{
     if(index>=0&&(kind!==type||id!==documentRecord.id)){
-      links.set(kind+':'+index,btn24((kind==='sale'&&isUnpaidCreditSale(db.sales[index])?t17('ใบแจ้งหนี้ขายเชื่อ','Credit sale invoice'):kind==='sale'?t17('เปิดบิลขาย','Open sales bill'):t17(...flowLabels[kind]))+' · '+id,'openLinkedDocument(\''+kind+'\','+index+')'));
+      const label=kind==='sale'&&isUnpaidCreditSale(db.sales[index])?t17('ใบแจ้งหนี้ขายเชื่อ','Credit sale invoice'):
+        kind==='sale'?t17('เปิดบิลขาย','Open sales bill'):t17(...flowLabels[kind]);
+      links.set(kind+':'+index,'<button type="button" class="secondary document-flow-link" onclick="openLinkedDocument(\''+
+        kind+'\','+index+')"><span>'+esc(label)+'</span><small>'+esc(id)+'</small></button>');
     }
   };
   const addAction=(label,code)=>nextActions.set(code,btn24(label,code,'primary'));
