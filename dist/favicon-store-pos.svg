@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254">
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#4104c9"/>
+      <stop offset=".5" stop-color="#230784"/>
+      <stop offset="1" stop-color="#10044e"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#background)" d="M0 0h1254v1254H0z"/>
+  <path fill="#00f6cc" d="M415 319c0-123 94-222 210-222s211 99 211 222h-66c0-86-65-155-145-155s-144 69-144 155z"/>
+  <path fill="#00f6cc" d="M339 319h574c35 0 65 25 71 60l80 477c8 47-29 91-77 91H264c-48 0-85-44-77-91l80-477c6-35 36-60 72-60z"/>
+  <path fill="#18055e" d="M332 510l120-79h102v426H424V566l-92 52zM598 431h303v85l-79 78c63 12 106 58 106 124 0 92-77 153-182 153-72 0-137-31-175-89l73-68c27 32 55 48 88 48 35 0 59-18 59-44 0-28-25-40-66-40-17 0-38 2-55 5v-76l79-77H598z"/>
+  <text x="627" y="1148" text-anchor="middle" textLength="1000" lengthAdjust="spacingAndGlyphs" fill="#fff" font-family="system-ui,sans-serif" font-weight="900" font-size="199">Store POS</text>
+</svg>
