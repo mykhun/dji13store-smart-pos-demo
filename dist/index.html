@@ -17,12 +17,28 @@
 .paper-form .paper-demo{text-align:center;font-size:9pt;color:#535e72;margin:0 0 2mm}
 .paper-form .paper-meta{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:4mm;margin:0 0 3mm}
 .paper-form .paper-meta .doc-pair{font-size:inherit}
-.paper-form .paper-items{font-size:inherit;white-space:normal}
-.paper-form .paper-items th,.paper-form .paper-items td{padding:1.3mm 1mm}
+.print-doc21 .paper-items{font-size:inherit;white-space:normal}
+.print-doc21 .paper-items :is(th,td){padding:1.5mm 1mm}
+.print-doc21 .doc-table th{overflow-wrap:normal;background:#f3f4f6;border-top:1px solid #444;border-bottom:1px solid #444;line-height:1.35;vertical-align:middle}
+.paper-column-label{display:inline-block;white-space:nowrap}
+.print-doc21 .paper-items td{vertical-align:top;border-bottom:1px solid #dfe2e6}
 .paper-item-serials{margin-top:1mm;font-size:9pt;color:#33445c;overflow-wrap:anywhere}
 .paper-item-serials b{white-space:nowrap;margin-inline-end:.8mm}
-.paper-form .paper-items th{border-top:1px solid #222;border-bottom:1px solid #222;background:#fff}
-.paper-form .paper-items td{vertical-align:top;border-bottom:0}
+.paper-items-priced,.paper-items-billing{table-layout:fixed}
+.paper-items-priced th.doc-num,.paper-items-billing th.doc-num{white-space:normal}
+.paper-items-priced :is(th,td):is(:nth-child(1),:nth-child(3),:nth-child(4)),
+.paper-items-billing :is(th,td):is(:nth-child(1),:nth-child(4),:nth-child(5),:nth-child(6)){text-align:center}
+.paper-items-billing :is(th,td):nth-child(3){text-align:left;white-space:normal}
+.paper-items-priced th:nth-child(1),.paper-items-priced th:nth-child(4),.paper-items-billing th:nth-child(1){width:7%}
+.paper-items-priced th:nth-child(2){width:34%}
+.paper-items-priced th:nth-child(3),.paper-items-priced th:nth-child(6){width:8%}
+.paper-items-priced th:nth-child(5),.paper-items-billing th:nth-child(4),.paper-items-billing th:nth-child(6){width:11%}
+.paper-items-priced th:nth-child(7){width:13%}
+.paper-items-priced th:nth-child(8){width:12%}
+.paper-items-billing th:nth-child(2),.paper-items-billing th:nth-child(7),.paper-items-billing th:nth-child(8){width:10%}
+.paper-items-billing th:nth-child(3){width:21%}
+.paper-items-billing th:nth-child(5){width:9%}
+.paper-items-billing th:nth-child(9){width:11%}
 .paper-form .paper-settlement{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:3mm;border-top:1px solid #222;padding-top:2mm;margin-top:4mm;break-inside:avoid}
 .paper-form .paper-settlement .doc-pair strong{white-space:nowrap}
 .paper-form .paper-words{text-align:center;border:1px solid #444;padding:1mm;margin:0 0 2mm}
@@ -40,8 +56,6 @@
 .paper-form.paper-billing .paper-signatures{grid-template-columns:repeat(4,minmax(0,1fr))}
 .paper-form .paper-signatures .doc-signline{height:8mm}
 .paper-form.paper-billing .paper-company,.paper-form.paper-billing .paper-meta>div{border:1px solid #444;border-radius:2mm;padding:2mm}
-.paper-form.paper-billing .paper-items{table-layout:auto}
-.paper-form.paper-billing .paper-items th,.paper-form.paper-billing .paper-items td{border:1px solid #555}
 .print-doc21{
   width:210mm;max-width:none;min-height:296.8mm;padding:6.35mm;
   margin:0;border:0;border-radius:0;display:flow-root;
@@ -2556,9 +2570,11 @@ function paperDocumentHeader(d,title,buyerDetails,documentDetails,{includeBuyer=
     '<div>'+docPair21('เลขเอกสาร',d.id)+docPair21(t17('วันที่','Date'),paperIssueDate(d))+
     documentDetails.map(([k,v])=>docPair21(k,v)).join('')+'</div></div>';
 }
-function paperTable(headers,rows){
-  return '<table class="doc-table paper-items"><thead><tr>'+headers.map((h,i)=>
-    '<th'+(i>2?' class="doc-num"':'')+'>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+function paperTable(headers,rows,layout=''){
+  return '<table class="doc-table paper-items'+(layout?' paper-items-'+layout:'')+'"><thead><tr>'+headers.map((header,i)=>
+    '<th scope="col"'+(i>2?' class="doc-num"':'')+'>'+
+    header.split(' ').map(word=>'<span class="paper-column-label">'+esc(word)+'</span>').join(' ')+
+    '</th>').join('')+'</tr></thead><tbody>'+
     rows.map(row=>'<tr>'+row.map((cell,i)=>'<td'+(i>2?' class="doc-num"':'')+'>'+cell+'</td>').join('')+'</tr>').join('')+
     '</tbody></table>';
 }
@@ -2608,13 +2624,13 @@ function salesPaper(d,type,copy=false,renderOnly=false){
     ...(d.creditSettlement&&!delivery?[[t17('รับชำระเมื่อ','Payment received at'),time18({timestamp:d.creditSettlement.at})],
       ...(showReferences?[[t17('เลขอ้างอิงการชำระ','Payment reference'),d.creditSettlement.ref||'—']]:[])]:[])]);
   const money=n=>docMoney21(n,d);
-  const items=paperTable(['ลำดับ','ชื่อสินค้า','จำนวน','หน่วย','ราคา/หน่วย','ส่วนลด','ราคาสุทธิ/หน่วย','จำนวนเงิน'],
+  const items=paperTable(['ลำดับ','ชื่อสินค้า','จำนวน','หน่วย','ราคา/หน่วย','ส่วนลด','ราคาสุทธิ /หน่วย','จำนวนเงิน'],
     lines.map((l,i)=>{
       const qty=Number(l.qty)||1,price=Number(l.price)||0,net=l.netAmount??price*qty;
       const itemNote=quote&&l.note?'<div class="doc-detail">'+esc(l.note)+'</div>':'';
       return [i+1,esc(l.name||'—')+paperSerialDetails(l.soldSerials)+itemNote,qty,esc(l.unit||(l.service?'รายการ':'ชิ้น')),
         money(delivery?0:price),delivery?'0%':esc(l.discountPct||0)+'%'+(l.cashDiscount?'<br>−'+money(l.cashDiscount):''),money(delivery?0:net/qty),money(delivery?0:net)];
-    }));
+    }),'priced');
   const gross=delivery?0:Number(d.amount)||0,sub=sum(lines.map(l=>(Number(l.price)||0)*(Number(l.qty)||1)));
   const base=d.vatBase??money17(gross/(1+(d.vatRate??7)/100)),vat=d.vat??money17(gross-base);
   const discounts=Number.isFinite(d.billDiscount)?[
@@ -4306,7 +4322,7 @@ function billingPaper(d,copy=false){
       return [j+1,sale?'บิลขาย':'ใบแจ้งหนี้',esc(x.id)+(x.revision?' · Rev.'+esc(x.revision):''),
         paperDateBE(x.date),x.creditDays??'—',paperDateBE(x.due||d.due),money(x.amount),money(paid),
         money(hasPayments||saleRecord?Math.max(0,money17(x.amount-paid)):(x.outstanding??(paid==null?null:money17(x.amount-paid))))];
-    }));
+    }),'billing');
   const html=paperDocumentHeader(d,copy?t17('สำเนาใบวางบิล','Copy of billing note'):t17('ต้นฉบับใบวางบิล','Original billing note'),[],[['กำหนดรับชำระ',paperDateBE(d.due)],['ผู้วางบิล',d.seller||'—'],...billingVoidDetails(d)])+
     table+paperTotal(d,d.amount,'ช่องยอดชำระหรือยอดค้างแสดงตามข้อมูลที่ยืนยันได้จากเอกสารอ้างอิง',[])+
     paperSignatures(['ผู้รับวางบิล','ผู้วางบิล','ผู้อนุมัติ','วันที่นัดชำระเงิน'],['',d.seller],d.signature28);
