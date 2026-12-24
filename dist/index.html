@@ -149,7 +149,11 @@ dialog:has(.quote-editor-layout){width:min(1120px,96vw)!important;max-width:96vw
 
 .quote-table-actions{display:grid;grid-template-columns:repeat(2,minmax(92px,1fr));gap:6px;min-width:194px}
 .quote-table-actions button{width:100%;min-height:40px;padding:6px 8px;margin:0!important;white-space:normal;line-height:1.25}
-.quote-action-status{grid-column:1/-1;font-size:.85em;color:#53657d}
+.quote-action-status,.quote-workflow-links{grid-column:1/-1}
+.quote-action-status{justify-self:start}
+.quote-workflow-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.quote-workflow-links button{overflow-wrap:anywhere}
+.quote-workflow-links .primary{grid-column:1/-1}
 .quote-item-table table{min-width:640px}
 .quote-item-table th:nth-child(4){width:90px}
 .quote-line-net{white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -3950,12 +3954,9 @@ function quoteTableActions(record,index){
     'historyDoc28(\'quote\','+index+')');
   const editable=mayQuote28(record);
   const edit=editable?btn24(t17('แก้ไข','Edit'),'editDoc28(\'quote\','+index+')'):'';
-  const confirm=editable?btn24(t17('ลูกค้ายืนยัน','Customer confirmation'),'confirmQuote28('+index+')','primary'):'';
-  const status=editable?'':'<span class="quote-action-status">'+
-    (record.confirmedAt||db.invoices.some(invoice=>invoice.quote===record.id)?t17('ยืนยันแล้ว','Confirmed'):t17('ดูอย่างเดียว','Read only'))+'</span>';
   const duplicate=canDuplicateQuote(record)?
     btn24(t17('ทำซ้ำใบเสนอราคา','Duplicate quotation'),'duplicateQuote('+index+')'):'';
-  return '<div class="quote-table-actions">'+view+duplicate+edit+history+confirm+status+'</div>';
+  return '<div class="quote-table-actions">'+view+duplicate+edit+history+quoteWorkflowActions(record,index)+'</div>';
 }
 function invoiceTableActions(record,index){
   const edit=mayInvoice28(record);
@@ -5591,6 +5592,88 @@ const flowLabels={
   receipt:['ใบเสร็จรับเงิน','Receipt'],sale:['ใบกำกับภาษี','Tax invoice'],delivery:['ใบเบิก / ใบส่งของ','Goods issue / Delivery note'],
   credit:['ใบลดหนี้','Credit note'],legacyCredit:['ใบลดหนี้','Credit note']
 };
+function quoteWorkflowActions(quote,index){
+  const invoices=invoicesForQuote(quote).filter(docScope28);
+  const sales=db.sales.filter(sale=>!sale.voided&&canPrintSale(sale)&&
+    (sale.quote===quote.id||invoices.some(invoice=>invoiceSales(invoice).includes(sale))));
+  const invoiceIds=new Set(invoices.map(invoice=>invoice.id)),saleIds=new Set(sales.map(sale=>sale.id));
+  const notes=db.billing30.filter(note=>!note.voided&&billingScope(note)&&
+    (note.invoices||[]).some(ref=>ref.kind==='sale'?saleIds.has(ref.id):
+      invoiceIds.has(ref.id)||!ref.kind&&saleIds.has(ref.id)));
+  const status=sales.length?['ออกบิลขายแล้ว','Sales bill issued','teal']:
+    notes.length?['วางบิลแล้ว','Billing note issued','purple']:
+    invoices.length?['ออกใบแจ้งหนี้แล้ว','Invoice issued','blue']:
+    quote.confirmedAt?['ยืนยันแล้ว','Confirmed','blue']:['รอยืนยัน','Awaiting confirmation','amber'];
+  const next=[];
+  if(mayQuote28(quote)&&!invoices.length&&!sales.length){
+    next.push([t17('ยืนยันและออกใบแจ้งหนี้','Confirm and issue invoice'),'confirmQuote28('+index+')']);
+  }
+  const eligible=allowed('billing30')?new Set(billEligible30().map(row=>row.id)):new Set();
+  for(const invoice of invoices){
+    const i=db.invoices.indexOf(invoice),suffix=invoices.length>1?' · '+invoice.id:'';
+    if(eligible.has(invoice.id))next.push([t17('สร้างใบวางบิล','Create billing note')+suffix,'billForm30(db.invoices['+i+'].id)']);
+    else next.push(...invoiceWorkflowActions(invoice,suffix));
+  }
+  const linked=(kind,records,collection,label)=>records.map(record=>
+    btn24(label+' · '+record.id,"openLinkedDocument('"+kind+"',"+collection.indexOf(record)+")")).join('');
+  return '<span class="quote-action-status badge" data-tone29="'+status[2]+'">'+esc(t17(status[0],status[1]))+'</span>'+
+    '<div class="quote-workflow-links">'+next.map(([label,code])=>btn24(label,code,'primary')).join('')+
+    linked('invoice',invoices,db.invoices,t17('ใบแจ้งหนี้','Invoice'))+
+    linked('billing',notes,db.billing30,t17('ใบวางบิล','Billing note'))+
+    linked('sale',sales,db.sales,t17('เปิดบิลขาย','Open sales bill'))+'</div>';
+}
+function hasRecordedFulfillment(quote){
+  return Object.values(quote?.fulfilled||{}).some(quantity=>quantity>0);
+}
+function canCorrectInvoiceFulfillment(invoice,quote){
+  return maySettleInvoice(invoice)&&hasRecordedFulfillment(quote)&&canAction('fulfill')&&docScope28(quote)&&
+    !existingInvoiceSales(invoice).length&&!db.sales.some(sale=>!sale.voided&&
+      [quote.id,quote.root28].filter(Boolean).includes(sale.quote));
+}
+function invoiceWorkflowActions(invoice,suffix=''){
+  if(!maySettleInvoice(invoice))return [];
+  const index=db.invoices.indexOf(invoice),quote=quoteForInvoice(invoice);
+  const delivered=hasRecordedFulfillment(quote),actions=[];
+  if(!delivered){
+    actions.push([t17('รับชำระและออกบิลขาย','Record payment and issue sales bill')+suffix,'invoicePaymentForm('+index+')']);
+  }
+  if(delivered||existingInvoiceSales(invoice).length){
+    actions.push([t17('เชื่อมบิลขายที่มีอยู่','Link an existing sales bill')+suffix,'linkInvoiceSaleForm('+index+')']);
+  }
+  if(delivered&&canCorrectInvoiceFulfillment(invoice,quote)){
+    actions.push([t17('แก้รายการส่งมอบที่บันทึกผิด','Correct mistaken fulfillment')+suffix,'correctInvoiceFulfillmentForm('+index+')']);
+  }
+  return actions;
+}
+function correctInvoiceFulfillmentForm(index){
+  const invoice=db.invoices[index],quote=invoice&&quoteForInvoice(invoice);
+  if(!canCorrectInvoiceFulfillment(invoice,quote))return;
+  openModal('<h2>'+t17('แก้รายการส่งมอบที่บันทึกผิด','Correct mistaken fulfillment')+'</h2><p>'+esc(quote.id+' · '+invoice.id)+'</p>'+
+    '<p class="notice">'+t17('ใช้เมื่อบันทึกยอดส่งมอบผิดและยังไม่มีบิลขายหรือตัดสต็อกสำหรับรายการนี้',
+      'Use only when fulfillment was recorded in error and no sale or stock deduction took place.')+'</p>'+
+    '<form onsubmit="correctInvoiceFulfillment(event,'+index+')"><label>'+
+    t17('เหตุผลที่แก้ไข','Correction reason')+'<textarea name="reason" maxlength="500" required></textarea></label>'+
+    '<label class="permission"><input type="checkbox" name="verified" required>'+
+    t17('ยืนยันว่าตรวจแล้วว่ายังไม่มีบิลขายและยังไม่ได้ตัดสต็อก','I verified that no sale or stock deduction took place')+'</label>'+
+    '<button class="primary">'+t17('บันทึกการแก้ไขและไปออกบิลขาย','Save correction and continue to sales bill')+'</button></form>');
+}
+function correctInvoiceFulfillment(event,index){
+  event.preventDefault();
+  const form=event.currentTarget,reason=form.elements.reason.value.trim();
+  const invoice=db.invoices[index],quote=invoice&&quoteForInvoice(invoice);
+  if(!reason||!form.elements.verified.checked||!canCorrectInvoiceFulfillment(invoice,quote)||
+    !requireOpenBranches(quote.branch))return;
+  if(!documentsMatchStorage(JSON.parse(localStorage.getItem('dji13-demo-smartpos-v1')||'{}'))){
+    return toast(t17('ข้อมูลเปลี่ยนในอีกแท็บ กรุณาโหลดหน้าใหม่','Data changed in another tab. Reload the page.'));
+  }
+  const previous=JSON.stringify(quote.fulfilled);
+  if(safe24('Correct fulfillment '+quote.id+' · '+invoice.id+' · '+previous+' · '+reason,()=>{
+    quote.fulfilled={};
+  })){
+    render();
+    invoicePaymentForm(index);
+  }
+}
 function appendDocumentFlow(type,documentRecord){
   const actions=modal.querySelector('.doc-actions21');
   if(!documentRecord||!actions||!allowed('docs')||!docScope28(documentRecord))return;
@@ -5669,16 +5752,9 @@ function appendDocumentFlow(type,documentRecord){
     }
   }
   if(type==='invoice'||type==='billing'&&!documentRecord.voided){
-    for(const invoice of relatedInvoices.filter(maySettleInvoice)){
-      const index=db.invoices.indexOf(invoice);
+    for(const invoice of relatedInvoices){
       const suffix=relatedInvoices.length>1?' · '+invoice.id:'';
-      const delivered=Object.values(quoteForInvoice(invoice)?.fulfilled||{}).some(quantity=>quantity>0);
-      if(!delivered){
-        addAction(t17('รับชำระและออกบิลขาย','Record payment and issue sales bill')+suffix,'invoicePaymentForm('+index+')');
-      }
-      if(delivered||existingInvoiceSales(invoice).length){
-        addAction(t17('เชื่อมบิลขายที่มีอยู่','Link an existing sales bill')+suffix,'linkInvoiceSaleForm('+index+')');
-      }
+      for(const [label,code] of invoiceWorkflowActions(invoice,suffix))addAction(label,code);
     }
   }
   const creditSales=type==='billing'&&!documentRecord.voided?[...sales]:type==='sale'?[documentRecord]:[];
@@ -5761,6 +5837,8 @@ function linkInvoiceSaleForm(index){
       'Matches require the same company, customer, items and total. Linking does not deduct stock or record a second payment.')+'</p>'+
     (sales.length?sales.map(sale=>btn24(sale.id+' · '+time18(sale),'linkInvoiceSale('+index+','+db.sales.indexOf(sale)+')')).join(''):
       '<p>'+t17('ไม่พบบิลขายที่ตรงกับใบแจ้งหนี้','No matching receipt was found')+'</p>')+
+    (canCorrectInvoiceFulfillment(invoice,quoteForInvoice(invoice))?
+      btn24(t17('แก้รายการส่งมอบที่บันทึกผิด','Correct mistaken fulfillment'),'correctInvoiceFulfillmentForm('+index+')','primary'):'')+
     btn24(t17('กลับไปใบแจ้งหนี้','Back to invoice'),'openLinkedDocument(\'invoice\','+index+')'));
 }
 function linkInvoiceSale(index,saleIndex){
