@@ -1,4 +1,4 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DJI13STORE Smart POS</title><link rel="icon" href="./favicon-store-pos.svg" type="image/svg+xml"><script src="pos13-cloud.js?v=document-registry-1"></script><script src="document-numbering.js"></script><script defer src="xlsx.mini.min.js"></script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap"><style>.product-table{margin-top:16px}.product-table td,.product-table th{padding:10px 8px}.selected-branch{background:#edf4ff;color:#2056ba;font-weight:700}.split{min-width:0}.split>.panel{min-width:0}
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DJI13STORE Smart POS</title><link rel="icon" href="./favicon-store-pos.svg" type="image/svg+xml"><script src="pos13-cloud.js?v=document-registry-2"></script><script src="document-numbering.js?v=2"></script><script defer src="xlsx.mini.min.js"></script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap"><style>.product-table{margin-top:16px}.product-table td,.product-table th{padding:10px 8px}.selected-branch{background:#edf4ff;color:#2056ba;font-weight:700}.split{min-width:0}.split>.panel{min-width:0}
 *{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#172235;font:15px system-ui,sans-serif}button,textarea,input,select{font:inherit}textarea{resize:vertical;min-width:230px;max-width:100%}dialog form{display:grid;gap:12px}button{cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}aside{position:fixed;width:235px;inset:0 auto 0 0;background:#142238;color:#aab9ce;padding:25px 16px;display:flex;flex-direction:column;gap:8px}aside h2{color:#fff;font-size:20px;letter-spacing:-1px;margin:0}aside small{color:#8ea6c6}nav{margin-top:32px;display:grid;gap:6px}nav button{border:0;text-align:left;background:transparent;color:inherit;padding:13px;border-radius:8px}nav button.active{background:#2563eb;color:white}main{margin-left:235px}header{background:white;border-bottom:1px solid #e1e6ee;padding:17px 28px;display:flex;align-items:center;justify-content:space-between;gap:10px}section{padding:26px 28px}h1{font-size:28px;margin:0 0 5px;letter-spacing:-.6px}h2,h3{margin:0 0 12px}p{margin:5px 0 16px;color:#68788d}.badge{display:inline-block;border-radius:6px;font-size:13px;font-weight:700;padding:5px 9px;background:#e6efff;color:#2056ba}.green{background:#dff5e9;color:#13744a}.muted{color:#68788d;font-size:13px}.panel{background:white;border:1px solid #e1e6ee;border-radius:12px;padding:20px;box-shadow:0 2px 5px #1b2b4005}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{justify-content:space-between}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}.split{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px}.products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}.product{border:1px solid #dce3ed;border-radius:10px;background:#fff;padding:15px;text-align:left;min-height:154px}.product:hover{border-color:#2563eb;background:#f7faff}.product strong{display:block;margin:14px 0 5px}.money{font-weight:750;font-size:24px}.primary,.secondary,.danger{border:0;border-radius:8px;padding:11px 15px;font-weight:650}.primary{background:#2563eb;color:white}.secondary{background:#edf1f7;color:#26364d}.danger{background:#fff0f0;color:#b42318}textarea,input,select{border:1px solid #d6dfe9;border-radius:8px;padding:11px;background:white;min-width:0;color:#172235}input[type=number]{width:100px}.w{width:100%}.line{border-bottom:1px solid #edf0f5;padding:13px 0}.total{font-size:25px;font-weight:800}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:13px;border-bottom:1px solid #edf0f5}th{background:#f6f8fc;font-size:13px;color:#63748a}label{display:grid;gap:6px;font-weight:600}.bar{height:12px;background:#e9eef6;border-radius:10px;overflow:hidden}.bar span{display:block;background:#2563eb;height:100%}.notice{background:#fff6df;border:1px solid #f8dfa0;padding:12px;border-radius:8px;color:#775216;margin:12px 0}.empty{padding:30px;text-align:center;color:#8794a7}dialog{border:0;border-radius:16px;width:min(600px,94vw);padding:25px;box-shadow:0 20px 60px #0003}dialog::backdrop{background:#17223588}#toast{position:fixed;bottom:20px;right:20px;background:#142238;color:white;padding:15px;border-radius:8px;display:none;z-index:3}.foot{margin-top:auto;padding:12px 4px;font-size:13px} @media(max-width:1050px){.split{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:700px){aside{position:static;width:auto;padding:12px}nav{margin:5px 0;display:flex;overflow:auto}nav button{white-space:nowrap;padding:9px}.foot{display:none}main{margin:0}section,header{padding:15px}.products{grid-template-columns:repeat(2,1fr)}.grid{gap:8px}.panel{padding:12px}}@media print{aside,header,section,dialog button{display:none!important}dialog{position:static;width:100%;box-shadow:none}dialog::backdrop{background:white}}
 .auth-card{max-width:480px;margin:35px auto}.auth-card label{margin:12px 0}.permission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:12px 0}.permission{display:flex;align-items:center;gap:8px;padding:9px;background:#f3f5f8;border-radius:6px}.permission input{width:auto}aside{overflow:auto}.pie16{width:180px;height:180px;border-radius:50%;display:grid;place-items:center;margin:18px auto}.pie16>div{background:white;width:125px;height:125px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:16px}nav button{padding:10px 12px}aside{overflow:auto}.pos-context17{margin-bottom:14px}.scan-panel17{margin-bottom:16px;border:2px solid #93b4f9}.scan-input17{font-size:20px;min-height:54px;width:100%;border:1px solid #8aaaf1}.scan-feedback17{margin-top:12px;background:#e5f9ec;color:#166534;padding:12px;border-radius:8px}.scan-error17{background:#fff0f0;color:#b42318}.pos-grid17{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,350px);gap:16px}.pos-grid17>.panel{min-width:0}.order-table17 input{max-width:130px}.order-table17 input[type=number]{width:74px}.order-table17 td{vertical-align:top;white-space:normal}.company-total17{border:1px solid #e1e6ee;border-radius:8px;padding:10px;margin:8px 0}.company-total17 .row{margin-top:8px}.pos-grid17 label{margin:8px 0}@media(max-width:1060px){.pos-grid17{grid-template-columns:1fr}}
 /* V1.11 — calm, original minimalist business UI */
@@ -1540,7 +1540,7 @@ function toggleSaleItems(button,index){
   button.title=label;
   button.firstElementChild.textContent=expanded?'−':'+';
 }
-function docs16(){let tabs=[['sale',t17('รายการขาย','Sales documents')],['quote','ใบเสนอราคา'],['invoice','ใบแจ้งหนี้'],['shipment','การจัดส่ง'],['creditNote','ใบลดหนี้'],['warranty',t17('รายการเคลมสินค้า','Warranty claims')]];if(allowed('branchMoves'))tabs.push(['branchMoves',t17('ใบโอนสินค้า','Stock transfers')]);let rows=docTab16==='creditNote'?[]:docTab16==='sale'?db.sales:docTab16==='quote'?db.quotes:docTab16==='invoice'?db.invoices:db.sales.filter(d=>!d.voided&&d.mode==='จัดส่ง');rows=rows.filter(d=>docScope28(d)&&documentMatches(d));let html=heading('Documents / เอกสาร','แยกตามประเภทเอกสาร')+'<div class="row panel">'+tabs.map(([k,l])=>'<button class="'+(k===docTab16?'primary':'secondary')+'" onclick="docTab16=\''+k+'\';render()">'+l+'</button>').join('')+'</div><div class="panel scroll" style="margin-top:16px">'+(docTab16==='quote'?'<button class="primary" onclick="quoteEditorStart()">+ สร้างใบเสนอราคา</button>':docTab16==='invoice'?'<button class="primary" onclick="invoiceForm16()">+ สร้างใบแจ้งหนี้จากใบเสนอราคา</button>':'')+'<table'+(docTab16==='invoice'?' class="invoice-register-table"':'')+'><thead><tr><th>เลขเอกสาร</th><th>บริษัท</th><th>สาขา</th><th>ผู้ขาย / ผู้จัดทำ</th><th>ลูกค้า</th><th>เครดิต (วัน)</th><th>ครบกำหนดชำระ</th><th>ยอดสุทธิ</th><th>'+(docTab16==='quote'?t17('สถานะและการจัดการ','Status and actions'):docTab16==='invoice'?t17('การจัดการ','Actions'):'')+'</th></tr></thead><tbody>'+rows.map(d=>{let src=docTab16==='sale'||docTab16==='shipment'?'sales':docTab16==='quote'?'quotes':'invoices',i=db[src].indexOf(d);return '<tr><td>'+(docTab16==='sale'?saleItemsToggle(i):'')+esc(workflowDocumentNumber(docTab16,d.id))+'</td><td>'+esc(d.company||'DJI13STORE')+'</td><td>'+esc(d.branch||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.customer||'-')+'</td><td>'+esc(d.creditDays??'—')+'</td><td>'+(docTab16==='invoice'?invoiceRegisterDue(d):esc(d.due||'—')+paymentDueBadge(d,docTab16))+'</td><td>'+fmt(d.amount)+'</td><td>'+(docTab16==='quote'?quoteTableActions(d,i):docTab16==='invoice'?invoiceTableActions(d,i):docTab16==='shipment'?esc(d.delivery?.tracking||'รอ Tracking')+' <button class="secondary" onclick="editTracking('+i+')">แก้ไข</button>': (docTab16==='sale'&&!d.voided?saleDocumentMenuButton(d):
+function docs16(){let tabs=[['sale',t17('รายการขาย','Sales documents')],['quote','ใบเสนอราคา'],['invoice','ใบแจ้งหนี้'],['shipment','การจัดส่ง'],['creditNote','ใบลดหนี้'],['warranty',t17('รายการเคลมสินค้า','Warranty claims')]];if(allowed('branchMoves'))tabs.push(['branchMoves',t17('ใบโอนสินค้า','Stock transfers')]);let rows=docTab16==='creditNote'?[]:docTab16==='sale'?db.sales:docTab16==='quote'?db.quotes:docTab16==='invoice'?db.invoices:db.sales.filter(d=>!d.voided&&d.mode==='จัดส่ง');rows=rows.filter(d=>docScope28(d)&&documentMatches(d));let html=heading('Documents / เอกสาร','แยกตามประเภทเอกสาร')+'<div class="row panel">'+tabs.map(([k,l])=>'<button class="'+(k===docTab16?'primary':'secondary')+'" onclick="docTab16=\''+k+'\';render()">'+l+'</button>').join('')+'</div><div class="panel scroll" style="margin-top:16px">'+(docTab16==='quote'?'<button class="primary" onclick="quoteEditorStart()">+ สร้างใบเสนอราคา</button>':docTab16==='invoice'?'<button class="primary" onclick="invoiceForm16()">+ สร้างใบแจ้งหนี้จากใบเสนอราคา</button>':'')+'<table'+(docTab16==='invoice'?' class="invoice-register-table"':'')+'><thead><tr><th>เลขเอกสาร</th><th>บริษัท</th><th>สาขา</th><th>ผู้ขาย / ผู้จัดทำ</th><th>ลูกค้า</th><th>เครดิต (วัน)</th><th>ครบกำหนดชำระ</th><th>ยอดสุทธิ</th><th>'+(docTab16==='quote'?t17('สถานะและการจัดการ','Status and actions'):docTab16==='invoice'?t17('การจัดการ','Actions'):'')+'</th></tr></thead><tbody>'+rows.map(d=>{let src=docTab16==='sale'||docTab16==='shipment'?'sales':docTab16==='quote'?'quotes':'invoices',i=db[src].indexOf(d);return '<tr><td>'+(docTab16==='sale'?saleItemsToggle(i):'')+documentNumberLabel(d.id,documentKindCollection(docTab16))+'</td><td>'+esc(d.company||'DJI13STORE')+'</td><td>'+esc(d.branch||'—')+'</td><td>'+esc(d.seller||'—')+'</td><td>'+esc(d.customer||'-')+'</td><td>'+esc(d.creditDays??'—')+'</td><td>'+(docTab16==='invoice'?invoiceRegisterDue(d):esc(d.due||'—')+paymentDueBadge(d,docTab16))+'</td><td>'+fmt(d.amount)+'</td><td>'+(docTab16==='quote'?quoteTableActions(d,i):docTab16==='invoice'?invoiceTableActions(d,i):docTab16==='shipment'?esc(d.delivery?.tracking||'รอ Tracking')+' <button class="secondary" onclick="editTracking('+i+')">แก้ไข</button>': (docTab16==='sale'&&!d.voided?saleDocumentMenuButton(d):
     '<button class="secondary" onclick="showDoc(db.'+src+'['+i+'],\''+docTab16+'\')">'+
     (docTab16==='sale'?'ต้นฉบับ':'ดูเอกสาร')+'</button>')+
     (docTab16==='sale'?(d.voided?btn24(t17('ดูประวัติยกเลิก','View cancellation'), 'showSaleVoidHistory('+i+')')+
@@ -2467,11 +2467,12 @@ docs=function(){
   const invoice=docTab16==='invoice';
   const dateHeading=invoice?t17('วันที่เอกสาร','Document date'):'Timestamp (ICT)';
   return docs18().replace('<th>เลขเอกสาร</th>','<th>เลขเอกสาร</th><th>'+dateHeading+'</th>')
-    .replace(/<tr><td>([^<]+)<\/td><td>/g,(row,id)=>{
+    .replace(/<tr><td>(<span data-document-number="([^"]*)"[^>]*>[^<]*<\/span>|[^<]+)<\/td><td>/g,(row,cell,legacy)=>{
+      const id=legacy||cell;
       const record=(invoice?db.invoices:[...db.sales,...db.quotes,...db.invoices]).find(d=>esc(d.id)===id||esc(workflowDocumentNumber(docTab16,d.id))===id);
       if(!record)return row;
       const date=invoice?'<span class="invoice-register-date">'+esc(paperIssueDate(record))+'</span>':esc(time18(record));
-      return '<tr><td>'+id+'</td><td>'+date+'</td><td>';
+      return '<tr><td>'+cell+'</td><td>'+date+'</td><td>';
     });
 };
 let quoteDays18=7,quoteTerms18='บริษัทผู้จำหน่าย ผู้ออกใบกำกับภาษี และบัญชีรับชำระเงิน จะได้รับการยืนยันโดยพนักงานขายก่อนการสั่งซื้อและชำระเงิน ทั้งนี้ขึ้นอยู่กับความพร้อมของสินค้า';
@@ -2515,7 +2516,11 @@ function bulkCommit20(){if(!canBulk20()||!bulkRows20.length||bulkRows20.some(r=>
 /* V1.11 document presentation; preserves stored transaction figures */
 function docMoney21(n,d){let c=d.currency||system18.currency||'THB';return esc((Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}))}
 function docPair21(label,value){return '<div class="doc-pair"><span>'+esc(label)+'</span><strong>'+esc(value??'—')+'</strong></div>'}
-function docHeader21(d,title,sub){let s=documentSeller(d.company);return '<div class="doc-head"><div><div class="doc-brand">DJI13STORE<span>SMART POS</span></div><div class="doc-company" data-company-identity>'+esc(s?.name||'DJI13STORE')+'</div>'+(s?'<div data-company-identity>'+esc(s.address)+'</div><div>'+t17('เลขประจำตัวผู้เสียภาษี','Tax ID')+': '+esc(s.tax)+'</div><div>'+t17('โทรศัพท์','Phone')+': '+esc(s.phone)+'</div>':'')+'</div><div class="doc-heading"><div class="doc-type">'+esc(title)+'</div><div class="doc-sub">'+esc(sub||'')+'</div>'+docPair21(t17('เลขที่เอกสาร','Document no.'),d.id)+docPair21(t17('วันที่','Date'),paperIssueDate(d))+'</div></div>'}
+function documentNumberPair(label,id,collection=''){
+  return '<div class="doc-pair"><span>'+esc(label)+'</span><strong>'+
+    documentNumberLabel(id,collection)+'</strong></div>';
+}
+function docHeader21(d,title,sub){let s=documentSeller(d.company);return '<div class="doc-head"><div><div class="doc-brand">DJI13STORE<span>SMART POS</span></div><div class="doc-company" data-company-identity>'+esc(s?.name||'DJI13STORE')+'</div>'+(s?'<div data-company-identity>'+esc(s.address)+'</div><div>'+t17('เลขประจำตัวผู้เสียภาษี','Tax ID')+': '+esc(s.tax)+'</div><div>'+t17('โทรศัพท์','Phone')+': '+esc(s.phone)+'</div>':'')+'</div><div class="doc-heading"><div class="doc-type">'+esc(title)+'</div><div class="doc-sub">'+esc(sub||'')+'</div>'+documentNumberPair(t17('เลขที่เอกสาร','Document no.'),d.id)+docPair21(t17('วันที่','Date'),paperIssueDate(d))+'</div></div>'}
 function docSignature21(labels,names=[],signerSignature=''){
   const signatureImage=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(signerSignature)?
     '<img src="'+esc(signerSignature)+'" style="display:block;margin:auto;max-width:120px" alt="'+
@@ -2582,7 +2587,7 @@ function paperDocumentHeader(d,title,buyerDetails,documentDetails,{includeBuyer=
       docPair21('ชื่อลูกค้า',d.customer||'—')+docPair21('ที่อยู่',d.buyer?.address||'—')+
       docPair21('เบอร์โทร',d.buyer?.phone||'—')+docPair21('เลขประจำตัวผู้เสียภาษี',d.buyer?.tax||'—'):'')+
     buyerDetails.map(([k,v])=>docPair21(k,v)).join('')+'</div>'+
-    '<div>'+docPair21('เลขเอกสาร',d.printNumber||documentNumber(d.id))+docPair21(t17('วันที่','Date'),paperIssueDate(d))+
+    '<div>'+documentNumberPair('เลขเอกสาร',d.printLegacy||d.id,d.printCollection)+docPair21(t17('วันที่','Date'),paperIssueDate(d))+
     documentDetails.map(([k,v])=>docPair21(k,v)).join('')+'</div></div>';
 }
 function paperTable(headers,rows,layout=''){
@@ -2628,7 +2633,7 @@ function salesPaper(d,type,copy=false,renderOnly=false){
     ['การจัดส่ง',d.delivery?.carrier||d.mode||'—'],['ที่อยู่จัดส่ง',d.delivery?.address||d.buyer?.address||'—']
   ];
   const termsRecord=taxInvoice&&Number(d.creditDays)===0?{...d,creditDays:undefined,due:undefined}:d;
-  const main=paperDocumentHeader({...meta,printNumber:workflowDocumentNumber(type,d.id)},title,buyerDetails,[...(showReferences?[['เลขอ้างอิง / PO',delivery?documentNumber(source,'sales'):orderRef]]:[]),['สาขา',d.branch||'—'],
+  const main=paperDocumentHeader({...meta,printLegacy:meta.id,printCollection:documentKindCollection(type)},title,buyerDetails,[...(showReferences?[['เลขอ้างอิง / PO',delivery?documentNumber(source,'sales'):orderRef]]:[]),['สาขา',d.branch||'—'],
     [t17('พนักงานขาย','Salesperson'),d.seller||'—'],
     ...(quote?[[t17('ยืนราคาถึง','Valid until'),paperDateBE(d.validUntil)]]:[]),...(isSale&&!delivery?[[t17('ช่องทางชำระ','Payment method'),d.payment||'—']]:[]),
     ...(showReferences?[['Tracking',d.delivery?.tracking||'—']]:[]),...documentTermsPairs(termsRecord),...(type==='invoice'||quote?documentVoidDetails(d):[]),
@@ -2804,6 +2809,7 @@ function zoomPaper(step){
 async function printCurrentPaper(){
   const preview=modal.querySelector('.paper-preview');
   if(!preview)return;
+  if(!await ensurePaperDocumentNumbers())return;
   await paperPreviewReady;
   if(!modal.open||!preview.isConnected)return;
   preparePaperPrint();
@@ -2839,6 +2845,7 @@ async function downloadCurrentPaper(trigger){
   stage.className='paper-pdf-stage';
   stage.setAttribute('aria-hidden','true');
   try{
+    if(!await ensurePaperDocumentNumbers())return;
     await Promise.all([paperPreviewReady,loadPaperPdfLibraries()]);
     if(!preview.isConnected||!modal.open)return;
     const {jsPDF}=window.jspdf;
@@ -4223,6 +4230,25 @@ function documentNumber(id,collection){
   const numbers=documentNumberIndex.get(id);
   return (collection?numbers?.get(collection):numbers?.get('sales')||numbers?.values().next().value)||id;
 }
+function documentNumberLabel(id,collection=''){
+  return '<span data-document-number="'+esc(id||'')+'" data-document-collection="'+esc(collection||'')+'">'+
+    esc(documentNumber(id,collection)||'—')+'</span>';
+}
+window.pos13AcceptDocumentRegistry=function(registry){
+  if(registry.revision<=(db.documentNumberRegistry?.revision||0))return;
+  db.documentNumberRegistry=registry;
+  for(const node of document.querySelectorAll('[data-document-number]')){
+    node.textContent=documentNumber(node.dataset.documentNumber,node.dataset.documentCollection)||'—';
+  }
+  if(!modal.open&&page==='docs')render();
+};
+async function ensurePaperDocumentNumbers(){
+  if(!window.pos13EnsureDocumentNumbers||!modal.querySelector('.paper-preview [data-document-number]'))return true;
+  if(await window.pos13EnsureDocumentNumbers())return true;
+  toast(t17('ยังบันทึกเลขเอกสารไม่สำเร็จ กรุณาลองใหม่เมื่อเชื่อมต่อเซิร์ฟเวอร์ได้',
+    'Document numbering has not synced. Try again when the server is available.'));
+  return false;
+}
 function documentKindCollection(kind){
   return {quote:'quotes',invoice:'invoices',billing:'billing30',sale:'sales',receipt:'receipts',
     credit:'creditNotes',legacyCredit:'legacyCreditNotes',delivery:'deliveryNotes',shipment:'sales'}[kind];
@@ -4235,12 +4261,14 @@ function canManageDocumentNumbers(){
   return currentUser()?.role==='admin'&&allowed('docs');
 }
 let documentNumberPreview=null,documentNumberSaving=false;
-function openDocumentNumbers(){
+async function openDocumentNumbers(){
+  if(!canManageDocumentNumbers())return;
+  if(window.pos13EnsureDocumentNumbers)await window.pos13EnsureDocumentNumbers();
   if(!canManageDocumentNumbers())return;
   const existing=db.documentNumberRegistry?.mapping||[];
   const result=posDocumentNumbers.planDocumentNumbers(db,existing);
-  documentNumberPreview={...result,revision:db.documentNumberRegistry?.revision||0};
-  const rows=result.mapping;
+  documentNumberPreview={...result,mapping:window.pos13EnsureDocumentNumbers?existing:result.mapping,revision:db.documentNumberRegistry?.revision||0};
+  const rows=window.pos13EnsureDocumentNumbers?existing:result.mapping;
   const blockers=result.blockers;
   openModal('<h2>'+t17('เลขเอกสารเดิมและเลขใหม่','Document number mapping')+'</h2><p>'+
     esc(t17('รายการทั้งหมด ','Total documents ')+rows.length+t17(' · เพิ่มใหม่ ',' · New mappings ')+(rows.length-existing.length))+'</p>'+
@@ -4249,7 +4277,7 @@ function openDocumentNumbers(){
     '<div class="scroll">'+table24(['ประเภท','บริษัท','เลขเดิม','เลขใหม่'],
       rows.slice(0,100).map(row=>[esc(row.collection),esc(row.company),esc(row.legacyNumber),esc(row.newNumber)]))+'</div>'+
     '<div class="row">'+btn24(t17('ดาวน์โหลดตารางเทียบ CSV','Download mapping CSV'),'downloadDocumentNumbers()')+
-    (rows.length>existing.length?btn24(t17('บันทึกและใช้เลขใหม่','Save and apply new numbers'),'publishDocumentNumbers()','primary'):'')+'</div>');
+    (rows.length>existing.length&&!window.pos13EnsureDocumentNumbers?btn24(t17('บันทึกและใช้เลขใหม่','Save and apply new numbers'),'publishDocumentNumbers()','primary'):'')+'</div>');
 }
 function downloadDocumentNumbers(){
   if(!canManageDocumentNumbers()||!documentNumberPreview)return;
@@ -4264,14 +4292,13 @@ function downloadDocumentNumbers(){
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function publishDocumentNumbers(){
-  if(!canManageDocumentNumbers()||documentNumberSaving||!documentNumberPreview)return;
+  if(window.pos13EnsureDocumentNumbers||!canManageDocumentNumbers()||documentNumberSaving||!documentNumberPreview)return;
   const preview=documentNumberPreview;
   const latest=posDocumentNumbers.planDocumentNumbers(db,db.documentNumberRegistry?.mapping||[]);
   if(JSON.stringify(latest.mapping)!==JSON.stringify(preview.mapping))return openDocumentNumbers();
   documentNumberSaving=true;
   try{
-    const revision=window.pos13PublishDocumentRegistry?
-      await window.pos13PublishDocumentRegistry(preview.mapping,preview.revision):preview.revision+1;
+    const revision=preview.revision+1;
     db.documentNumberRegistry={revision,mapping:preview.mapping};
     save();
     closeModal();
@@ -5844,7 +5871,7 @@ function appendDocumentFlow(type,documentRecord){
       const label=kind==='sale'&&isUnpaidCreditSale(db.sales[index])?t17('ใบแจ้งหนี้ขายเชื่อ','Credit sale invoice'):
         kind==='sale'?t17('เปิดบิลขาย','Open sales bill'):t17(...flowLabels[kind]);
       links.set(kind+':'+index,'<button type="button" class="secondary document-flow-link" onclick="openLinkedDocument(\''+
-        kind+'\','+index+')"><span>'+esc(label)+'</span><small>'+esc(workflowDocumentNumber(kind,id))+'</small></button>');
+        kind+'\','+index+')"><span>'+esc(label)+'</span><small>'+documentNumberLabel(kind==='delivery'?'DO-'+id.replace(/^SO-/,''):id,documentKindCollection(kind))+'</small></button>');
     }
   };
   const addAction=(label,code)=>nextActions.set(code,btn24(label,code,'primary'));

@@ -10,9 +10,9 @@ The CSV is the review table. The JSON contains the same rows and a list of block
 
 Review the proposed numbers and document types against the original documents before applying them. Use the existing database identifiers for relationships and store the old and proposed numbers separately. The preview script neither updates the live app nor changes previously exported files.
 
-In the POS, an administrator can open **Document number mapping** from the
-Documents page, export the CSV, review blockers and save the proposed numbers.
-Each save preserves previously assigned numbers and appends new mappings after
-the existing sequence. Source records and links continue to use their original
-IDs. Documents not assigned a number remain visible with their legacy number.
-The mapping view can also be run again after documents are issued to add them.
+In the connected POS, the first Admin session initializes the numbering registry
+from the synced workspace. Subsequent document saves add numbers automatically.
+Existing mappings are preserved. Concurrent updates retry against the latest
+registry before assigning additional numbers. An Admin can open **Document
+number mapping** to review unresolved records and export the confirmed CSV.
+Source records and relationships retain their original identifiers.

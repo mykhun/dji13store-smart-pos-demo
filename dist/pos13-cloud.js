@@ -121,23 +121,39 @@
     throw new Error('Could not reserve an invoice number');
   };
   const documentRegistryPrefix='document-registry.';
-  window.pos13PublishDocumentRegistry=async function(registry,expectedRevision){
-    const member=(await loadMember()).member;
-    if(member.role!=='admin')throw new Error('Administrative rights required');
-    const latest=await rest('GET','app_state?select=key&key=like.'+documentRegistryPrefix+'*&order=key.desc&limit=1');
-    const previous=latest.length?Number(latest[0].key.slice(documentRegistryPrefix.length)):0;
-    if(previous!==expectedRevision)throw new Error('Document registry changed. Refresh and try again.');
+  async function currentDocumentRegistry(){
+    const latest=await rest('GET','app_state?select=key,value&key=like.'+documentRegistryPrefix+'*&order=key.desc&limit=1');
+    return latest[0]?.value||{revision:0,mapping:[]};
+  }
+  async function appendDocumentRegistry(mapping,previous){
     const revision=previous+1,key=documentRegistryPrefix+String(revision).padStart(12,'0');
     const rows=await rest('POST','app_state?on_conflict=key&select=key',
-      [{key,value:{revision,mapping:registry}}],
+      [{key,value:{revision,mapping}}],
       {Prefer:'resolution=ignore-duplicates,return=representation'});
-    if(!rows?.some(row=>row.key===key))throw new Error('Document registry changed. Refresh and try again.');
-    return revision;
-  };
-  async function getAll(table,select){
+    return rows?.some(row=>row.key===key)?{revision,mapping}:null;
+  }
+  async function syncDocumentNumbers(source){
+    for(let attempt=0;attempt<12;attempt++){
+      const current=await currentDocumentRegistry();
+      if(!current.revision&&session()?.member?.role!=='admin')return false;
+      const {mapping}=posDocumentNumbers.planDocumentNumbers(source,current.mapping);
+      const result=current.revision&&mapping.length===current.mapping.length?current:
+        await appendDocumentRegistry(mapping,current.revision);
+      if(!result)continue;
+      if(result.revision){
+        const latest=JSON.parse(lsGet(DB)||'{}');
+        latest.documentNumberRegistry=result;
+        lsSet(DB,JSON.stringify(latest));
+        window.pos13AcceptDocumentRegistry?.(result);
+      }
+      return Boolean(result.revision);
+    }
+    throw new Error('Could not allocate document numbers. Retrying.');
+  }
+  async function getAll(table,select,filter=''){
     var out=[],from=0,size=1000;
     for(;;){
-      var rows=await rest('GET',table+'?select='+select+'&order=key',undefined,{Range:from+'-'+(from+size-1),'Range-Unit':'items'});
+      var rows=await rest('GET',table+'?select='+select+'&order=key'+filter,undefined,{Range:from+'-'+(from+size-1),'Range-Unit':'items'});
       out=out.concat(rows);if(rows.length<size)return out;from+=size;
     }
   }
@@ -187,7 +203,7 @@
 
   /* ---------- pull (server → this browser) ---------- */
   async function pull(){
-    var state=await getAll('app_state','key,value'),S={};
+    var state=await getAll('app_state','key,value','&key=not.like.'+documentRegistryPrefix+'*'),S={};
     state.forEach(function(r){S[r.key]=r.value});
     if(!S['db.__arrays']){
       /* Server is empty: start clean, keep templates/settings that live in code. */
@@ -209,8 +225,8 @@
       });
     }
     for(var key in S)if(key.indexOf('db.')===0&&key!=='db.__arrays')db[key.slice(3)]=S[key];
-    const registryKey=Object.keys(S).filter(key=>key.startsWith(documentRegistryPrefix)).sort().at(-1);
-    if(registryKey&&Array.isArray(S[registryKey]?.mapping))db.documentNumberRegistry=S[registryKey];
+    const registry=await currentDocumentRegistry();
+    if(registry.revision)db.documentNumberRegistry=registry;
     lsSet(DB,JSON.stringify(db));
     for(var lk in STATE_KEYS){var v=S[STATE_KEYS[lk]];if(v!=null)lsSet(lk,JSON.stringify(v));else lsDel(lk)}
   }
@@ -228,11 +244,24 @@
     if(cur.length)out.push(cur);return out;
   }
   function inList(keys){return 'in.('+keys.map(function(k){return '"'+k.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"'}).join(',')+')'}
-  async function flush(){
-    if(busy){dirty=true;return}
+  let numberingReady=false,activeFlush=null;
+  function flush(){
+    if(activeFlush)return activeFlush;
+    activeFlush=flushChanges().finally(()=>{activeFlush=null});
+    return activeFlush;
+  }
+  window.pos13EnsureDocumentNumbers=async function(){
+    if(!base||!session()?.member)return false;
+    clearTimeout(timer);
+    await flush();
+    if(dirty){clearTimeout(timer);await flush()}
+    return numberingReady&&!lastError;
+  };
+  async function flushChanges(){
     busy=true;dirty=false;
     try{
       var now=currentSnapshot(),upserts={},deletes={},state=[];
+      const source=JSON.parse(lsGet(DB)||'{}');
       Array.from(new Set(Object.keys(now.arrays).concat(Object.keys(base.arrays)))).forEach(function(name){
         var a=now.arrays[name]||{},b=base.arrays[name]||{},t=tableFor(name);
         for(var k in a)if(a[k]!==b[k]){var row={key:k,data:JSON.parse(a[k])};if(t==='other_records')row.collection=name;(upserts[t]=upserts[t]||[]).push(row)}
@@ -251,15 +280,20 @@
       }
       if(state.length)for(var sp of chunks(state,900000))
         await rest('POST','app_state?on_conflict=key',sp,{Prefer:'resolution=merge-duplicates,return=minimal'});
-      base=now;lastError='';sessionStorage.removeItem(EMPTY_BASE);
+      base=now;sessionStorage.removeItem(EMPTY_BASE);
+      const registry=source.documentNumberRegistry;
+      const needsNumbers=!registry?.revision||
+        posDocumentNumbers.planDocumentNumbers(source,registry.mapping).mapping.length>registry.mapping.length;
+      numberingReady=needsNumbers?await syncDocumentNumbers(source):true;
+      lastError='';
     }catch(e){
-      lastError=friendly(e);console.error('[pos13] sync failed',e);
+      numberingReady=false;lastError=friendly(e);console.error('[pos13] sync failed',e);
       clearTimeout(timer);timer=setTimeout(flush,15000);
     }finally{
       busy=false;if(dirty)schedule();
     }
   }
-  function schedule(){clearTimeout(timer);timer=setTimeout(flush,700)}
+  function schedule(){if(busy){dirty=true;return}clearTimeout(timer);timer=setTimeout(flush,700)}
   function pending(){return busy||dirty||!!timer&&lastError!==''}
 
   /* ---------- UI ---------- */
