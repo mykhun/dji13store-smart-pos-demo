@@ -4,7 +4,7 @@
   'use strict';
   var URL_='https://ssrjrxyriogzbhlpnoyz.supabase.co';
   var KEY='sb_publishable_UrMeJhAzJ7SoIUDy1_h5WA_74wHUMiw';
-  var SCHEMA='pos13', SESSION='pos13-session', READY='pos13-ready', EMPTY_BASE='pos13-empty-base';
+  var SCHEMA='pos13', SESSION='pos13-session', EMPTY_BASE='pos13-empty-base';
   var DB='dji13-demo-smartpos-v1', SYS='dji13-demo-smartpos-system-v1', ACC='dji13-demo-smartpos-accounts-v1',
       OPS='dji13-demo-smartpos-branch-operations-v1', ROLE='dji13-demo-smartpos-demo-role';
   var STATE_KEYS={}; STATE_KEYS[SYS]='system'; STATE_KEYS[ACC]='accounts'; STATE_KEYS[OPS]='branchOperations';
@@ -14,11 +14,12 @@
   /* Empty start: no demo products or bills; the flags stop the app from loading its sample sets. */
   var EMPTY_DB={stock:[],sales:[],purchases:[],transfers:[],quotes:[],executiveSamples:true,workspaceDemoCatalogV2:true};
 
-  var proto=Storage.prototype, rawSet=proto.setItem, rawRemove=proto.removeItem;
-  function lsGet(k){return localStorage.getItem(k)}
-  function lsSet(k,v){rawSet.call(localStorage,k,v)}
-  function lsDel(k){rawRemove.call(localStorage,k)}
-  function synced(k){return k===DB||k in STATE_KEYS}
+  var proto=Storage.prototype, rawGet=proto.getItem, rawSet=proto.setItem, rawRemove=proto.removeItem;
+  const workspaceCache=new Map();
+  function synced(k){return k===DB||Object.hasOwn(STATE_KEYS,k)}
+  function lsGet(k){return synced(k)?workspaceCache.get(k)??null:rawGet.call(localStorage,k)}
+  function lsSet(k,v){if(synced(k))workspaceCache.set(k,String(v));else rawSet.call(localStorage,k,v)}
+  function lsDel(k){if(synced(k))workspaceCache.delete(k);else rawRemove.call(localStorage,k)}
   function session(){try{return JSON.parse(lsGet(SESSION)||'null')}catch(e){return null}}
   function setSession(s){if(s)lsSet(SESSION,JSON.stringify(s));else lsDel(SESSION)}
 
@@ -246,6 +247,7 @@
   function inList(keys){return 'in.('+keys.map(function(k){return '"'+k.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"'}).join(',')+')'}
   let numberingReady=false,activeFlush=null;
   function flush(){
+    clearTimeout(timer);timer=null;
     if(activeFlush)return activeFlush;
     activeFlush=flushChanges().finally(()=>{activeFlush=null});
     return activeFlush;
@@ -294,7 +296,7 @@
     }
   }
   function schedule(){if(busy){dirty=true;return}clearTimeout(timer);timer=setTimeout(flush,700)}
-  function pending(){return busy||dirty||!!timer&&lastError!==''}
+  function pending(){return busy||dirty||timer!==null||lastError!==''}
 
   /* ---------- UI ---------- */
   var css='#pos13Gate{position:fixed;inset:0;z-index:2147483000;background:#f3f5f8;display:flex;align-items:center;justify-content:center;font:15px system-ui,sans-serif}'+
@@ -348,8 +350,9 @@
     if(!silent)gate('<form><h2>13 Store POS</h2><p>กำลังโหลดข้อมูลล่าสุด…</p></form>');
     try{await loadMember()}catch(e){if(e.body==='NOT_MEMBER'){setSession(null);throw e}throw e}
     await pull();
-    sessionStorage.setItem(READY,'1');
-    location.reload();
+    startLiveWorkspace(session());
+    document.getElementById('pos13Gate')?.remove();
+    workspaceHide.remove();
   }
   var signingOut=false;
   function signOut(){
@@ -365,7 +368,6 @@
     signingOut=true;
     setSession(null);
     [DB,SYS,ACC,OPS].forEach(lsDel);
-    sessionStorage.removeItem(READY);
     sessionStorage.removeItem(ROLE);
     sessionStorage.removeItem('dji13-workspace-view');
     location.reload();
@@ -440,15 +442,10 @@
   }
   function onReady(fn){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fn);else fn()}
 
-  /* ---------- start ---------- */
-  window.pos13WorkspaceLoading=true;
-  addCss();
-  var hp=new URLSearchParams(location.hash.slice(1)),
-      recovery=hp.get('type')==='recovery'&&hp.get('access_token'),linkError=hp.get('error_description');
-  if(recovery||linkError)history.replaceState(null,'',location.pathname+location.search);
-  if(recovery)sessionStorage.removeItem(READY);
-  var s=session(),live=sessionStorage.getItem(READY)==='1'&&s&&s.member;
-  if(live){
+  function startLiveWorkspace(s){
+    // These old cache keys are obsolete after a successful server pull.
+    for(const key of [DB,SYS,ACC,OPS])rawRemove.call(localStorage,key);
+    sessionStorage.removeItem('pos13-ready');
     window.pos13SignOut=signOut;
     window.pos13DisableUser=async function(id){
       var account=accounts.find(function(entry){return entry.id===id});
@@ -458,36 +455,54 @@
       if(!rows||!rows.some(function(row){return row.user_id===id&&row.active===false}))
         throw new Error('เซิร์ฟเวอร์ไม่ได้ยืนยันการปิดบัญชี');
     };
-    sessionStorage.removeItem(READY);
     sessionStorage.setItem(ROLE,s.member.role==='admin'?'demo-admin':'demo-branch-staff');
     base=sessionStorage.getItem(EMPTY_BASE)?snapshot(null,{}):currentSnapshot();
-    proto.setItem=function(k,v){rawSet.call(this,k,v);if(this===localStorage&&synced(k))schedule()};
-    proto.removeItem=function(k){rawRemove.call(this,k);if(this===localStorage&&synced(k))schedule()};
-    onReady(function(){
-      try{ /* sign in the app as this person, not as the built-in sample accounts */
-        if(typeof demoBranchStaff!=='undefined'){staffRights=demoBranchStaff.rights.slice();staffBranch=demoBranchStaff.branch||'All'}
-        mergeMembers([{user_id:s.user.id,email:s.user.email,display_name:s.member.name,role:s.member.role,active:true}],false);
-        activeId=s.user.id;posOwner=activeId;
-        hookUsers();
-        if(typeof restoreWorkspaceOnRefresh==='function')restoreWorkspaceOnRefresh();
-        window.pos13WorkspaceLoading=false;
-        render();
-        if(s.member.role==='admin')loadUsers();
-      }catch(e){console.error('[pos13] account',e)}
+    const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('pos13-workspace-'+s.user.id):null;
+    if(channel)channel.onmessage=({data})=>{
+      if(!synced(data?.key))return;
+      if(data.value===null)lsDel(data.key);else lsSet(data.key,data.value);
+      window.dispatchEvent(new StorageEvent('storage',{key:data.key,newValue:data.value,storageArea:localStorage}));
+    };
+    proto.getItem=function(key){return this===localStorage&&synced(key)?lsGet(key):rawGet.call(this,key)};
+    proto.setItem=function(key,value){
+      if(this!==localStorage||!synced(key))return rawSet.call(this,key,value);
+      lsSet(key,value);
+      channel?.postMessage({key,value:String(value)});
       schedule();
-    });
-    addEventListener('beforeunload',function(ev){if(!signingOut&&(busy||dirty||lastError)){ev.preventDefault();ev.returnValue=''}});
-  }else{
-    /* Locked: the app may start behind the login screen, but nothing it writes is kept. */
-    proto.setItem=function(k,v){if(this===localStorage&&synced(k))return;rawSet.call(this,k,v)};
-    proto.removeItem=function(k){if(this===localStorage&&synced(k))return;rawRemove.call(this,k)};
-    var hide=document.createElement('style');hide.textContent='body>*:not(#pos13Gate){visibility:hidden!important}';
-    (document.head||document.documentElement).appendChild(hide);
-    onReady(function(){
-      if(recovery)showReset(recovery,'');
-      else if(linkError)showLogin('ลิงก์ตั้งรหัสผ่านใช้ไม่ได้หรือหมดอายุ ขอลิงก์ใหม่จากผู้ดูแล');
-      else if(s)openApp({silent:true}).catch(function(e){showLogin(e.body==='NOT_MEMBER'?'บัญชีนี้ยังไม่มีสิทธิ์ใช้ POS':e.status===401||e.status===400?'':friendly(e))});
-      else showLogin('');
-    });
+    };
+    proto.removeItem=function(key){
+      if(this!==localStorage||!synced(key))return rawRemove.call(this,key);
+      lsDel(key);
+      channel?.postMessage({key,value:null});
+      schedule();
+    };
+    window.pos13StartWorkspace();
+    if(typeof demoBranchStaff!=='undefined'){staffRights=demoBranchStaff.rights.slice();staffBranch=demoBranchStaff.branch||'All'}
+    mergeMembers([{user_id:s.user.id,email:s.user.email,display_name:s.member.name,role:s.member.role,active:true}],false);
+    activeId=s.user.id;posOwner=activeId;
+    hookUsers();
+    if(typeof restoreWorkspaceOnRefresh==='function')restoreWorkspaceOnRefresh();
+    window.pos13WorkspaceLoading=false;
+    render();
+    if(s.member.role==='admin')loadUsers();
+    schedule();
+    addEventListener('beforeunload',function(ev){if(!signingOut&&pending()){ev.preventDefault();ev.returnValue=''}});
   }
+
+  /* ---------- start ---------- */
+  window.pos13WorkspaceLoading=true;
+  addCss();
+  const workspaceHide=document.createElement('style');
+  workspaceHide.textContent='body>*:not(#pos13Gate){visibility:hidden!important}';
+  document.head.appendChild(workspaceHide);
+  const hp=new URLSearchParams(location.hash.slice(1));
+  const recovery=hp.get('type')==='recovery'&&hp.get('access_token'),linkError=hp.get('error_description');
+  if(recovery||linkError)history.replaceState(null,'',location.pathname+location.search);
+  onReady(function(){
+    if(recovery)showReset(recovery,'');
+    else if(linkError)showLogin('ลิงก์ตั้งรหัสผ่านใช้ไม่ได้หรือหมดอายุ ขอลิงก์ใหม่จากผู้ดูแล');
+    else if(session())openApp({silent:true}).catch(e=>showLogin(
+      e.body==='NOT_MEMBER'||e.status===401||e.status===400?'':friendly(e)));
+    else showLogin('');
+  });
 })();
